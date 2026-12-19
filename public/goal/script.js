@@ -224,6 +224,17 @@ const updateMidAutumnUI = (current, midAutumnConfig) => {
     }
 };
 
+// Áp dụng độ mờ (opacity) cho toàn bộ widget Goal
+const applyGoalOpacity = (rawOpacity) => {
+    const parsed = rawOpacity !== undefined && rawOpacity !== null ? Number(rawOpacity) : 1;
+    const opacity = Number.isNaN(parsed) ? 1 : Math.min(1, Math.max(0, parsed));
+
+    ['theme-potion', 'theme-bar', 'theme-mid-autumn'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.opacity = opacity;
+    });
+};
+
 // Hàm cập nhật chung
 const updateGoalUI = (goalData) => {
     if (!goalData) return;
@@ -233,6 +244,11 @@ const updateGoalUI = (goalData) => {
     const title = goalData.title || "Donation Goal";
     const type = goalData.type || "potion";
     const enemySize = goalData.enemySize || 1;
+
+    const effectiveOpacity = (type === 'mid-autumn' || type === 'mid_autumn') && goalData.mid_autumn && goalData.mid_autumn.opacity !== undefined
+        ? goalData.mid_autumn.opacity
+        : goalData.opacity;
+    applyGoalOpacity(effectiveOpacity);
 
     let percentage = (current / target) * 100;
     if (percentage > 100) percentage = 100;

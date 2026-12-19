@@ -19,6 +19,7 @@ body {
     justify-content: flex-end;
     box-sizing: border-box;
     padding-bottom: 10px;
+    transition: opacity 0.3s ease;
 }
 
 /* --- KHU VỰC GIỌT NƯỚC RƠI --- */

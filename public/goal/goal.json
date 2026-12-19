@@ -2,8 +2,9 @@
   "title": "Stream 2/9",
   "target": 1000000,
   "current": 1750000,
-  "type": "mid-autumn",
+  "type": "bar",
   "enemySize": 3,
+  "opacity": 0.7,
   "mid_autumn": {
     "width": 400,
     "height": 200,

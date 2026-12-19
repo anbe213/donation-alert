@@ -7,6 +7,12 @@ body {
     background: transparent;
 }
 
+#theme-potion,
+#theme-bar,
+#theme-mid-autumn {
+    transition: opacity 0.3s ease;
+}
+
 /* =========================================
    THEME 1: POTION (BÌNH THỦY TINH)
    ========================================= */

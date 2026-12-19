@@ -3,5 +3,6 @@
   "current": 158,
   "target": 100,
   "youtube_video_id": "k3Sr6gt1XCA",
-  "poll_interval_seconds": 15
+  "poll_interval_seconds": 15,
+  "opacity": 0.7
 }

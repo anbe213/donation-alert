@@ -26,7 +26,8 @@ Mở file `public/like/like.json` bằng Notepad để điều chỉnh các thô
   "current": 0,
   "target": 100,
   "youtube_video_id": "jfKfPfyJRdk",
-  "poll_interval_seconds": 15
+  "poll_interval_seconds": 15,
+  "opacity": 1
 }
 ```
 
@@ -41,6 +42,7 @@ Mở file `public/like/like.json` bằng Notepad để điều chỉnh các thô
     4. *Mẹo:* Bạn có thể dán nguyên cả link (ví dụ `"https://www.youtube.com/watch?v=jfKfPfyJRdk"`) hoặc chỉ chuỗi 11 ký tự `"jfKfPfyJRdk"` vào `youtube_video_id` đều được!
   - *Nếu để trống `""`:* Hệ thống sẽ chạy ở chế độ thủ công (bạn có thể tự sửa số `current` hoặc dùng link test bên dưới).
 - **`poll_interval_seconds`**: Thời gian giữa mỗi lần quét số like trên YouTube (Mặc định: `15` giây).
+- **`opacity`**: Độ trong suốt của toàn bộ widget bình Like (giá trị từ `0` đến `1`, mặc định `1` là rõ 100%, ví dụ `0.7` là mờ còn 70%).
 
 ---
 

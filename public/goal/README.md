@@ -11,6 +11,7 @@ Dưới đây là ý nghĩa của từng trường dữ liệu trong file:
   - `"mid-autumn"`: **Giao diện Trung Thu 4 bậc Goal** (Kèm khung ảnh đời thường, thanh vàng ánh trăng, ẩn số tiền và chỉ hiện title theo từng bậc goal).
   - `"bar"`: Hiển thị giao diện thanh ngang tiêu chuẩn (Kèm nhân vật chạy trên đầu).
   - `"potion"`: Hiển thị giao diện bình thủy tinh nghiêng (Bình chứa chất lỏng).
+- `opacity`: (Số từ `0` đến `1`, mặc định `1`) Độ mờ của toàn bộ widget Goal (áp dụng cho cả 3 giao diện `potion`, `bar`, `mid-autumn`; ví dụ `0.7` là hiển thị 70% độ rõ).
 - `mid_autumn`: (Khối đối tượng riêng) Cấu hình 4 bậc Goal cho phiên bản Trung Thu. Được bọc trong một ngoặc `{}` to để dễ chỉnh sửa và không ảnh hưởng đến các theme khác:
   - `width`: (Tùy chọn) Chiều rộng khung ảnh tính theo pixel (Mặc định: `280`).
   - `height`: (Tùy chọn) Chiều cao khung ảnh tính theo pixel (Mặc định: `200`).
@@ -28,6 +29,7 @@ Dưới đây là ý nghĩa của từng trường dữ liệu trong file:
   "target": 1000000,
   "current": 0,
   "type": "mid-autumn",
+  "opacity": 1,
   "mid_autumn": {
     "width": 400,
     "height": 200,

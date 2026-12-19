@@ -51,7 +51,8 @@ app.get('/api/like/test', (req, res) => {
                 current: config.current,
                 target: config.target,
                 delta: 0,
-                title: config.title
+                title: config.title,
+                opacity: config.opacity
             });
             return res.send(`Đã reset Like về: ${config.current}`);
         }
@@ -64,7 +65,8 @@ app.get('/api/like/test', (req, res) => {
             current: config.current,
             target: config.target,
             delta: delta,
-            title: config.title
+            title: config.title,
+            opacity: config.opacity
         });
 
         res.send(`Đã cộng thêm +${delta} Like! Tổng hiện tại: ${config.current}/${config.target}`);
@@ -143,7 +145,8 @@ io.on('connection', (socket) => {
                 current: config.current,
                 target: config.target,
                 delta: 0,
-                title: config.title
+                title: config.title,
+                opacity: config.opacity
             });
         } catch (e) {
             console.error('[Socket] Lỗi đọc like.json:', e.message);

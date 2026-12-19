@@ -37,6 +37,13 @@ socket.on('update_like', (data) => {
 function handleLikeUpdate(data) {
     if (!data) return;
 
+    if (widgetWrapper && data.opacity !== undefined && data.opacity !== null) {
+        const parsedOpacity = Number(data.opacity);
+        if (!Number.isNaN(parsedOpacity)) {
+            widgetWrapper.style.opacity = Math.min(1, Math.max(0, parsedOpacity));
+        }
+    }
+
     if (data.title) {
         likeTitle.innerText = data.title;
     }
@@ -78,7 +85,7 @@ function updateDisplay(current, target, animate) {
 
     if (animate) {
         animateLiquidLevel(currentAnimatedPercent, percentage, 800);
-        animateCounter(parseInt(likeCurrent.innerText.replace(/,/g, '')) || 0, current, 800);
+        animateCounter(parseInt(likeCurrent.innerText.replace(/[^0-9]/g, ''), 10) || 0, current, 800);
     } else {
         currentAnimatedPercent = percentage;
         applyLiquidLevel(percentage);

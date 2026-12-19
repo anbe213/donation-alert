@@ -18,7 +18,8 @@ function getLikeConfig() {
         current: 0,
         target: 100,
         youtube_video_id: "",
-        poll_interval_seconds: 15
+        poll_interval_seconds: 15,
+        opacity: 1
     };
 }
 
@@ -147,7 +148,8 @@ function startLikePoller(io) {
                     current: config.current,
                     target: config.target,
                     delta: delta,
-                    title: config.title
+                    title: config.title,
+                    opacity: config.opacity
                 });
             } else if (latestLikes < currentLikes) {
                 // Nếu số like trên YT ít hơn (ví dụ bị trừ like hoặc reset), đồng bộ cập nhật lại nhẹ nhàng
@@ -157,21 +159,37 @@ function startLikePoller(io) {
                     current: config.current,
                     target: config.target,
                     delta: 0,
-                    title: config.title
+                    title: config.title,
+                    opacity: config.opacity
                 });
             }
         }
     };
 
-    // Kiểm tra lần đầu ngay sau khi bật server 3s
-    setTimeout(checkLikes, 3000);
-
-    // Lặp định kỳ mỗi poll_interval_seconds (mặc định 15s)
-    setInterval(() => {
+    const scheduleNext = () => {
         const config = getLikeConfig();
-        const interval = Math.max(10, config.poll_interval_seconds || 15);
-        checkLikes();
-    }, 15000);
+        const intervalSec = Math.max(10, Number(config.poll_interval_seconds) || 15);
+        setTimeout(async () => {
+            try {
+                await checkLikes();
+            } catch (e) {
+                console.error('[LikeService] Lỗi không mong muốn khi quét like:', e.message);
+            } finally {
+                scheduleNext();
+            }
+        }, intervalSec * 1000);
+    };
+
+    // Kiểm tra lần đầu ngay sau khi bật server 3s, sau đó lặp theo poll_interval_seconds
+    setTimeout(async () => {
+        try {
+            await checkLikes();
+        } catch (e) {
+            console.error('[LikeService] Lỗi không mong muốn khi quét like lần đầu:', e.message);
+        } finally {
+            scheduleNext();
+        }
+    }, 3000);
 }
 
 module.exports = {
