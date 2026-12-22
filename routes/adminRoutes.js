@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 const systemManager = require('../services/systemManager');
 const likeService = require('../services/youtubeLikeService');
 const streamGoalService = require('../services/streamGoalService');
@@ -100,6 +101,18 @@ function writeEnvMap(updates) {
 
     fs.writeFileSync(PATHS.env, newLines.join('\n'), 'utf8');
     systemManager.reloadEnv();
+}
+
+function runGit(args, timeoutMs = 25000) {
+    return new Promise((resolve, reject) => {
+        execFile('git', args, { cwd: ROOT_DIR, timeout: timeoutMs }, (err, stdout, stderr) => {
+            if (err) {
+                const detail = (stderr || stdout || err.message || '').trim();
+                return reject(new Error(detail));
+            }
+            resolve((stdout || '').trim());
+        });
+    });
 }
 
 function createAdminRouter(io, lifecycle = {}) {
@@ -407,6 +420,53 @@ function createAdminRouter(io, lifecycle = {}) {
             io
         );
         res.json({ ok: true, top1 });
+    });
+
+    // Lấy thông tin phiên bản Git hiện tại
+    router.get('/version', async (req, res) => {
+        try {
+            const [branch, hash, info] = await Promise.all([
+                runGit(['rev-parse', '--abbrev-ref', 'HEAD'], 5000),
+                runGit(['rev-parse', '--short', 'HEAD'], 5000),
+                runGit(['log', '-1', '--format=%s|||%ci'], 5000)
+            ]);
+            const [subject = '', date = ''] = info.split('|||');
+            res.json({ ok: true, branch, hash, subject, date });
+        } catch (err) {
+            res.json({ ok: false, error: err.message });
+        }
+    });
+
+    // Cập nhật phiên bản mới nhất từ GitHub (git pull --ff-only)
+    router.post('/update', async (req, res) => {
+        try {
+            console.log('⬇️ [Update] Đang kiểm tra và tải phiên bản mới từ GitHub (git pull)...');
+            const beforeHash = await runGit(['rev-parse', '--short', 'HEAD'], 5000).catch(() => '');
+            const pullOut = await runGit(['pull', '--ff-only'], 30000);
+            const afterHash = await runGit(['rev-parse', '--short', 'HEAD'], 5000).catch(() => beforeHash);
+            const info = await runGit(['log', '-1', '--format=%s|||%ci'], 5000).catch(() => '');
+            const [subject = '', date = ''] = info.split('|||');
+
+            const updated = Boolean(beforeHash && afterHash && beforeHash !== afterHash);
+            if (updated) {
+                console.log(`🎉 [Update] Đã cập nhật từ ${beforeHash} -> ${afterHash}: ${subject}`);
+            } else {
+                console.log(`✅ [Update] Đang ở phiên bản mới nhất (${afterHash}).`);
+            }
+
+            res.json({
+                ok: true,
+                updated,
+                beforeHash,
+                hash: afterHash,
+                subject,
+                date,
+                output: pullOut
+            });
+        } catch (err) {
+            console.error('❌ [Update] Lỗi git pull:', err.message);
+            res.status(500).json({ ok: false, error: err.message });
+        }
     });
 
     return router;

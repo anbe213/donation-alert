@@ -825,6 +825,51 @@ socket.on('update_top_chatter', (top1) => {
     renderTopChatterStatus(top1);
 });
 
+async function loadVersionInfo() {
+    const infoEl = document.getElementById('app-version-info');
+    if (!infoEl) return;
+    try {
+        const v = await apiJson('/api/admin/version');
+        if (v.ok) {
+            infoEl.innerHTML = `Nhánh <code>${v.branch}</code> • Commit <code>${v.hash}</code> — ${v.subject}`;
+        } else {
+            infoEl.textContent = 'Không thể đọc thông tin phiên bản Git.';
+        }
+    } catch (_) {
+        infoEl.textContent = 'Không thể đọc thông tin phiên bản Git.';
+    }
+}
+
+document.getElementById('btn-git-pull').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-git-pull');
+    const resEl = document.getElementById('git-pull-result');
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang kéo bản mới...';
+    resEl.style.color = '#8fa0be';
+    resEl.textContent = 'Đang chạy git pull từ GitHub...';
+
+    try {
+        const res = await apiJson('/api/admin/update', { method: 'POST' });
+        if (res.updated) {
+            resEl.style.color = '#4ade80';
+            resEl.textContent = `🎉 Đã cập nhật thành công (${res.beforeHash} → ${res.hash})!\nHãy đóng và mở lại Donation Studio (run.bat) để áp dụng code mới.\n\n${res.output || ''}`.trim();
+            showToast(`Đã cập nhật lên bản ${res.hash}! Hãy mở lại app.`);
+        } else {
+            resEl.style.color = '#4ade80';
+            resEl.textContent = `✅ Bạn đang ở phiên bản mới nhất (${res.hash}).`;
+            showToast('Đang ở phiên bản mới nhất!');
+        }
+        await loadVersionInfo();
+    } catch (err) {
+        resEl.style.color = '#f87171';
+        resEl.textContent = `❌ Lỗi cập nhật: ${err.message}`;
+        showToast(`Lỗi git pull: ${err.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '⬇️ Cập nhật phiên bản';
+    }
+});
+
 // ===== Bootstrap =====
 async function init() {
     try {
@@ -840,6 +885,7 @@ async function init() {
             loadCountdownConfig(),
             loadDecorConfig(),
             loadEnvConfig(),
+            loadVersionInfo(),
             apiJson('/api/admin/top-chatter').then((d) => renderTopChatterStatus(d.top1)).catch(() => {})
         ]);
     } catch (err) {
