@@ -1,0 +1,42 @@
+{
+  "mode": "donation",
+  "title": "Mục tiêu Stream",
+  "target": 1000000,
+  "current": 0,
+  "enemySize": 3,
+  "opacity": 0.9,
+  "subathon": {
+    "title": "STREAM ĐẦU NĂM",
+    "base_hours": 8,
+    "max_hours": 0,
+    "like_minutes": 1,
+    "sub_minutes": 5,
+    "youtube_channel": "",
+    "sub_poll_interval_seconds": 30,
+    "initial_subs": 0,
+    "current_subs": 0,
+    "bonus_like_minutes": 0,
+    "bonus_sub_minutes": 0,
+    "bonus_donate_minutes": 0,
+    "total_donated": 0,
+    "guide_interval_seconds": 45,
+    "guide_duration_seconds": 10,
+    "donate_tiers": [
+      {
+        "from_hours": 0,
+        "minutes": 5,
+        "per_vnd": 20000
+      },
+      {
+        "from_hours": 12,
+        "minutes": 5,
+        "per_vnd": 50000
+      },
+      {
+        "from_hours": 16,
+        "minutes": 5,
+        "per_vnd": 100000
+      }
+    ]
+  }
+}

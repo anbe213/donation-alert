@@ -37,11 +37,11 @@ socket.on('update_like', (data) => {
 function handleLikeUpdate(data) {
     if (!data) return;
 
-    if (widgetWrapper && data.opacity !== undefined && data.opacity !== null) {
-        const parsedOpacity = Number(data.opacity);
-        if (!Number.isNaN(parsedOpacity)) {
-            widgetWrapper.style.opacity = Math.min(1, Math.max(0, parsedOpacity));
-        }
+    if (widgetWrapper) {
+        const hasOpacity = data.opacity !== undefined && data.opacity !== null && String(data.opacity).trim() !== '';
+        const parsedOpacity = hasOpacity ? Number(data.opacity) : 1;
+        const safeOpacity = Number.isNaN(parsedOpacity) ? 1 : Math.min(1, Math.max(0, parsedOpacity));
+        widgetWrapper.style.opacity = safeOpacity;
     }
 
     if (data.title) {

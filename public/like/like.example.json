@@ -1,8 +1,8 @@
 {
   "title": "SỐ LIKE",
-  "current": 158,
+  "current": 0,
   "target": 100,
-  "youtube_video_id": "k3Sr6gt1XCA",
+  "youtube_video_id": "",
   "poll_interval_seconds": 15,
-  "opacity": 0.7
+  "opacity": 0.9
 }

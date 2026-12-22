@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donation Alert Studio — Control Panel</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/admin/bell-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/admin/bell-192.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#0b0f19">
+    <link rel="stylesheet" href="/admin/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo"><img src="/admin/bell-192.png" alt="Bell" style="width:26px;height:26px;display:block;"></div>
+                <div>
+                    <div class="brand-title">Donation Studio</div>
+                    <div class="brand-sub">OBS Control Panel</div>
+                </div>
+            </div>
+
+            <div class="sidebar-status" id="sidebar-status">
+                <span class="status-dot stopped" id="sidebar-dot"></span>
+                <span id="sidebar-status-text">Đang dừng</span>
+            </div>
+
+            <nav class="nav-list" id="nav-list">
+                <button class="nav-item active" data-tab="main">
+                    <span class="nav-icon">🏠</span>
+                    <span>Main</span>
+                </button>
+                <button class="nav-item" data-tab="alert">
+                    <span class="nav-icon">🔔</span>
+                    <span>Alert &amp; TTS</span>
+                </button>
+                <button class="nav-item" data-tab="goal">
+                    <span class="nav-icon">🎯</span>
+                    <span>Goal</span>
+                </button>
+                <button class="nav-item" data-tab="like">
+                    <span class="nav-icon">👍</span>
+                    <span>Like Goal</span>
+                </button>
+                <button class="nav-item" data-tab="countdown">
+                    <span class="nav-icon">⏱️</span>
+                    <span>Countdown</span>
+                </button>
+                <button class="nav-item" data-tab="decor">
+                    <span class="nav-icon">✨</span>
+                    <span>Decor</span>
+                </button>
+                <button class="nav-item" data-tab="env">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Cài đặt (.env)</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="footer-note">Chỉ chạy cục bộ (localhost)</div>
+            </div>
+        </aside>
+
+        <!-- Main Area -->
+        <main class="main-area">
+            <!-- TAB: MAIN -->
+            <section class="tab-panel active" id="tab-main">
+                <div class="hero-card">
+                    <div class="hero-left">
+                        <div class="badge stopped" id="main-badge">ĐANG DỪNG (STANDBY)</div>
+                        <h1>Điều khiển hệ thống Stream</h1>
+                        <p class="muted" id="main-subtitle">Chỉnh cấu hình ở các tab bên trái, sau đó bấm <strong>START</strong> để bật Ngrok, Webhook, YouTube Like và Countdown.</p>
+                    </div>
+                    <div class="hero-actions">
+                        <button class="btn btn-start btn-lg" id="btn-toggle-system">▶ START</button>
+                    </div>
+                </div>
+
+                <div class="grid-3">
+                    <div class="stat-card">
+                        <div class="stat-label">Webhook Ngrok</div>
+                        <div class="stat-value" id="stat-ngrok">Chưa kết nối</div>
+                        <div class="stat-actions">
+                            <button class="btn btn-sm btn-ghost" id="btn-copy-webhook" disabled>📋 Copy Webhook URL</button>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Groq AI Parsing</div>
+                        <div class="stat-value" id="stat-groq">Chưa kiểm tra</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Dịch vụ nền</div>
+                        <div class="stat-value" id="stat-services">Like: Tắt • Countdown: Tắt</div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>🔗 Link OBS Browser Source</h2>
+                        </div>
+                        <div class="widget-links" id="widget-links">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>🧪 Test nhanh Widget</h2>
+                        </div>
+                        <div class="quick-test-form">
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label>Tên người gửi (Test Alert)</label>
+                                    <input type="text" id="test-alert-name" value="Lê Xuân Phú">
+                                </div>
+                                <div class="field">
+                                    <label>Số tiền (VNĐ)</label>
+                                    <input type="number" id="test-alert-amount" value="50000" step="10000">
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Lời nhắn</label>
+                                <input type="text" id="test-alert-msg" value="Chúc streamer buổi live thật vui nhé!">
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-primary" id="btn-test-alert">🔔 Test Alert</button>
+                                <button class="btn btn-secondary" id="btn-quick-goal">🎯 +50.000đ Goal</button>
+                                <button class="btn btn-secondary" id="btn-quick-like">👍 +1 Like</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card log-card">
+                    <div class="card-header">
+                        <h2>📟 Nhật ký hệ thống (Realtime)</h2>
+                        <button class="btn btn-sm btn-ghost" id="btn-clear-logs">🗑️ Xóa log</button>
+                    </div>
+                    <div class="log-console" id="log-console"></div>
+                </div>
+            </section>
+
+            <!-- TAB: ALERT -->
+            <section class="tab-panel" id="tab-alert">
+                <div class="page-header">
+                    <div>
+                        <h1>🔔 Cấu hình Alert &amp; Giọng đọc TTS</h1>
+                        <p class="muted">Lưu vào <code>public/alert/config.json</code> — áp dụng ngay cho donate tiếp theo.</p>
+                    </div>
+                    <button class="btn btn-primary" id="btn-save-alert">💾 Lưu cấu hình Alert</button>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header"><h2>Tính năng xử lý</h2></div>
+                        <div class="toggle-list">
+                            <label class="toggle-row">
+                                <div>
+                                    <div class="toggle-title">AI Parsing (Groq)</div>
+                                    <div class="toggle-desc">Tự động khôi phục dấu tiếng Việt và lọc mã rác ngân hàng.</div>
+                                </div>
+                                <input type="checkbox" id="alert-enable-ai" class="switch">
+                            </label>
+                            <label class="toggle-row">
+                                <div>
+                                    <div class="toggle-title">Giọng đọc VieNeu-TTS (Offline)</div>
+                                    <div class="toggle-desc">Đọc tên, số tiền và lời nhắn bằng Python VieNeu-TTS.</div>
+                                </div>
+                                <input type="checkbox" id="alert-enable-vieneu" class="switch">
+                            </label>
+                            <label class="toggle-row">
+                                <div>
+                                    <div class="toggle-title">Ghi log payload chi tiết</div>
+                                    <div class="toggle-desc">In JSON webhook và lưu vào <code>payloads.log</code> để debug.</div>
+                                </div>
+                                <input type="checkbox" id="alert-show-log" class="switch">
+                            </label>
+                        </div>
+
+                        <div class="field" style="margin-top: 16px;">
+                            <label>Tên giọng đọc VieNeu-TTS</label>
+                            <input type="text" id="alert-vieneu-voice" list="voice-presets" placeholder="VD: Ngọc Trân">
+                            <datalist id="voice-presets">
+                                <option value="Ngọc Trân"></option>
+                                <option value="Phạm Tuyên"></option>
+                                <option value="Bình (nam miền Bắc)"></option>
+                                <option value="Tuyên (nam miền Bắc)"></option>
+                                <option value="Nguyên (nam miền Nam)"></option>
+                                <option value="Sơn (nam miền Nam)"></option>
+                                <option value="Vĩnh (nam miền Nam)"></option>
+                                <option value="Ngọc (nữ miền Bắc)"></option>
+                                <option value="Ly (nữ miền Bắc)"></option>
+                                <option value="Đoan (nữ miền Nam)"></option>
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h2>Mẫu câu đọc TTS</h2></div>
+                        <div class="field">
+                            <label>Mẫu câu tiếng Việt (<code>{name}</code>, <code>{amount}</code>, <code>{message}</code>)</label>
+                            <textarea id="alert-tts-vi" rows="3"></textarea>
+                        </div>
+                        <div class="field">
+                            <label>Mẫu câu tiếng Anh dự phòng</label>
+                            <textarea id="alert-tts-en" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h2>🌧️ Hiệu ứng mưa Item theo mốc Donate</h2></div>
+                    <div class="field" style="max-width: 360px;">
+                        <label>Mật độ mưa (<code>rain_density</code>): <strong id="alert-density-val">1</strong></label>
+                        <input type="range" id="alert-rain-density" min="0" max="5" step="0.5" value="1">
+                    </div>
+                    <div class="grid-4" style="margin-top: 12px;">
+                        <div class="field">
+                            <label>Mốc Item 1 (từ VNĐ)</label>
+                            <input type="number" id="alert-tier1" min="0" step="1000">
+                        </div>
+                        <div class="field">
+                            <label>Mốc Item 2 (từ VNĐ)</label>
+                            <input type="number" id="alert-tier2" min="0" step="1000">
+                        </div>
+                        <div class="field">
+                            <label>Mốc Item 3 (từ VNĐ)</label>
+                            <input type="number" id="alert-tier3" min="0" step="1000">
+                        </div>
+                        <div class="field">
+                            <label>Mốc Item 4 (từ VNĐ)</label>
+                            <input type="number" id="alert-tier4" min="0" step="1000">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: GOAL -->
+            <section class="tab-panel" id="tab-goal">
+                <div class="page-header">
+                    <div>
+                        <h1>🎯 Cấu hình Goal</h1>
+                        <p class="muted">Lưu vào <code>public/goal/goal.json</code> và đẩy cập nhật realtime xuống OBS.</p>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="btn-save-goal">💾 Lưu &amp; Cập nhật OBS</button>
+                    </div>
+                </div>
+
+                <!-- Chọn chế độ Goal -->
+                <div class="mode-switcher" id="goal-mode-switcher">
+                    <button type="button" class="mode-pill active" data-mode="donation">Goal Donate</button>
+                    <button type="button" class="mode-pill" data-mode="subathon">Goal giờ stream</button>
+                </div>
+
+                <!-- Thông số hiển thị chung cho cả 2 chế độ -->
+                <div class="card">
+                    <div class="form-row-2" style="align-items: center;">
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Kích thước nhân vật chạy trên thanh (<code>enemySize</code>)</label>
+                            <input type="number" id="goal-enemy-size" min="0.5" max="10" step="0.5">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Độ mờ Widget (<code>opacity</code>): <strong id="goal-opacity-val">100%</strong></label>
+                            <input type="range" id="goal-opacity" min="0" max="1" step="0.05" value="1">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CHẾ ĐỘ 1: DONATE THƯỜNG -->
+                <div id="goal-panel-donation">
+                    <div class="card" style="max-width: 720px;">
+                        <div class="card-header">
+                            <h2>Thông số thanh Donate Goal</h2>
+                            <button class="btn btn-sm btn-secondary" id="btn-goal-reset">🔄 Reset về 0</button>
+                        </div>
+                        <div class="field">
+                            <label>Tiêu đề Goal</label>
+                            <input type="text" id="goal-title">
+                        </div>
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>Số tiền hiện tại (VNĐ)</label>
+                                <input type="number" id="goal-current" min="0" step="1000">
+                            </div>
+                            <div class="field">
+                                <label>Mục tiêu (VNĐ)</label>
+                                <input type="number" id="goal-target" min="1" step="10000">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CHẾ ĐỘ 2: TÍNH GIỜ STREAM ĐẦU NĂM (SUBATHON) -->
+                <div id="goal-panel-subathon" style="display: none;">
+                    <div class="grid-4" style="margin-bottom: 16px;">
+                        <div class="stat-card">
+                            <div class="stat-label">Tổng thời gian mục tiêu</div>
+                            <div class="stat-value" id="sub-stat-total" style="color: #fbbf24; font-size: 18px;">08:00:00</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Thưởng từ Like (+A)</div>
+                            <div class="stat-value" id="sub-stat-like">+0 phút</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Thưởng từ Sub (+B)</div>
+                            <div class="stat-value" id="sub-stat-sub">+0 phút</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Thưởng từ Donate (+C/D)</div>
+                            <div class="stat-value" id="sub-stat-donate">+0 phút</div>
+                            <div class="muted" id="sub-stat-tier" style="font-size: 11.5px; margin-top: 4px;"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="card-header"><h2>⏰ Thời gian Stream Đầu Năm</h2></div>
+                            <div class="field">
+                                <label>Mô tả hiển thị (Description bên trái thanh Goal)</label>
+                                <input type="text" id="sub-title" placeholder="🧧 STREAM ĐẦU NĂM">
+                            </div>
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label>Thời gian gốc — Base (giờ)</label>
+                                    <input type="number" id="sub-base-hours" min="0" step="0.5" value="8">
+                                </div>
+                                <div class="field">
+                                    <label>Giới hạn tối đa (giờ, 0 = không giới hạn)</label>
+                                    <input type="number" id="sub-max-hours" min="0" step="1" value="0">
+                                </div>
+                            </div>
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label>Hiện bảng hướng dẫn mỗi X giây (0 = tắt)</label>
+                                    <input type="number" id="sub-guide-interval" min="0" step="5" value="45">
+                                </div>
+                                <div class="field">
+                                    <label>Thời lượng hiện bảng (giây)</label>
+                                    <input type="number" id="sub-guide-duration" min="3" step="1" value="10">
+                                </div>
+                            </div>
+                            <div class="btn-group" style="margin-top: 12px;">
+                                <button type="button" class="btn btn-sm btn-secondary" id="btn-sub-test-like">👍 Test +1 Like</button>
+                                <button type="button" class="btn btn-sm btn-secondary" id="btn-sub-test-sub">🔔 Test +1 Sub</button>
+                                <button type="button" class="btn btn-sm btn-secondary" id="btn-sub-test-donate">💸 Test +50k</button>
+                                <button type="button" class="btn btn-sm btn-ghost" id="btn-sub-reset">🔄 Reset phút thưởng</button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header"><h2>👍 Nhiệm vụ Like (A) &amp; Sub YouTube (B)</h2></div>
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label><strong>A</strong> — Phút cộng mỗi 1 Like</label>
+                                    <input type="number" id="sub-like-minutes" min="0" step="0.5" value="1">
+                                </div>
+                                <div class="field">
+                                    <label><strong>B</strong> — Phút cộng mỗi 1 Sub</label>
+                                    <input type="number" id="sub-sub-minutes" min="0" step="0.5" value="5">
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Kênh YouTube (Link, <code>@handle</code> hoặc Channel ID <code>UC...</code>)</label>
+                                <div class="secret-input">
+                                    <input type="text" id="sub-yt-channel" placeholder="VD: @tenkenhcuaban hoặc UCxxxxxxxx">
+                                    <button type="button" class="btn btn-sm btn-secondary" id="btn-sync-subs" style="white-space: nowrap;">📌 Chốt Sub gốc</button>
+                                </div>
+                            </div>
+                            <div class="form-row-3">
+                                <div class="field">
+                                    <label>Sub khởi điểm</label>
+                                    <input type="number" id="sub-initial-subs" min="0" step="1">
+                                </div>
+                                <div class="field">
+                                    <label>Sub hiện tại</label>
+                                    <input type="number" id="sub-current-subs" min="0" step="1">
+                                </div>
+                                <div class="field">
+                                    <label>Quét Sub (giây)</label>
+                                    <input type="number" id="sub-poll-interval" min="15" step="5" value="30">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>👑 Top 1 Tương tác (YouTube Live Chat)</h2>
+                                <p class="muted" style="margin-top: 2px;">Tự động lấy ảnh đại diện &amp; tên người chat nhiều nhất từ <code>youtube_video_id</code> ở tab Like Goal (không tốn quota API).</p>
+                            </div>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-sm btn-secondary" id="btn-top1-test">🧪 Test Top 1</button>
+                                <button type="button" class="btn btn-sm btn-ghost" id="btn-top1-reset">🔄 Reset Top 1</button>
+                            </div>
+                        </div>
+                        <div class="muted" id="sub-top1-status">Chưa có dữ liệu Top 1 trong phiên này.</div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>💸 Mốc Donate: Cộng C phút với mỗi D đồng (tự đổi khi vượt mốc giờ)</h2>
+                                <p class="muted" style="margin-top: 2px;">Khi tổng giờ stream vượt qua mốc giờ mới, hệ thống tự động chuyển sang tỷ giá C / D tương ứng (tự chia phần tiền nếu 1 donate vượt qua ranh giới 2 mốc).</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-secondary" id="btn-add-donate-tier">➕ Thêm mốc</button>
+                        </div>
+                        <div id="donate-tiers-list" class="tiers-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: LIKE -->
+            <section class="tab-panel" id="tab-like">
+                <div class="page-header">
+                    <div>
+                        <h1>👍 Cấu hình Like Goal (YouTube)</h1>
+                        <p class="muted">Lưu vào <code>public/like/like.json</code> và đẩy cập nhật realtime xuống OBS.</p>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" id="btn-like-add1">+1 Like</button>
+                        <button class="btn btn-secondary" id="btn-like-reset">🔄 Reset về 0</button>
+                        <button class="btn btn-primary" id="btn-save-like">💾 Lưu &amp; Cập nhật OBS</button>
+                    </div>
+                </div>
+
+                <div class="card" style="max-width: 720px;">
+                    <div class="field">
+                        <label>Tiêu đề hiển thị</label>
+                        <input type="text" id="like-title">
+                    </div>
+                    <div class="field">
+                        <label>Link hoặc Video ID YouTube Live</label>
+                        <input type="text" id="like-video-id" placeholder="VD: https://youtube.com/live/xxxxx hoặc 11 ký tự ID">
+                    </div>
+                    <div class="form-row-3">
+                        <div class="field">
+                            <label>Like hiện tại</label>
+                            <input type="number" id="like-current" min="0" step="1">
+                        </div>
+                        <div class="field">
+                            <label>Mục tiêu Like</label>
+                            <input type="number" id="like-target" min="1" step="10">
+                        </div>
+                        <div class="field">
+                            <label>Chu kỳ quét (giây, tối thiểu 10)</label>
+                            <input type="number" id="like-interval" min="10" step="1">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Độ mờ Widget (<code>opacity</code>): <strong id="like-opacity-val">100%</strong></label>
+                        <input type="range" id="like-opacity" min="0" max="1" step="0.05" value="1">
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: COUNTDOWN -->
+            <section class="tab-panel" id="tab-countdown">
+                <div class="page-header">
+                    <div>
+                        <h1>⏱️ Cấu hình Subathon Countdown</h1>
+                        <p class="muted">Lưu vào <code>public/countdown/countdown.json</code> và đẩy cập nhật realtime xuống OBS.</p>
+                    </div>
+                    <button class="btn btn-primary" id="btn-save-countdown">💾 Lưu &amp; Cập nhật OBS</button>
+                </div>
+
+                <div class="card" style="max-width: 720px;">
+                    <div class="field">
+                        <label>Tiêu đề</label>
+                        <input type="text" id="cd-title">
+                    </div>
+                    <div class="form-row-3">
+                        <div class="field">
+                            <label>Thời gian đã chạy (<code>HH:MM:SS</code>)</label>
+                            <input type="text" id="cd-start" placeholder="00:00:00">
+                        </div>
+                        <div class="field">
+                            <label>Mốc kết thúc (<code>HH:MM:SS</code>)</label>
+                            <input type="text" id="cd-end" placeholder="04:00:00">
+                        </div>
+                        <div class="field">
+                            <label>Giới hạn tối đa (<code>HH:MM:SS</code>)</label>
+                            <input type="text" id="cd-limit" placeholder="18:00:00">
+                        </div>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="field">
+                            <label>Số phút cộng thêm mỗi 100.000đ</label>
+                            <input type="number" id="cd-increment" min="0" step="1">
+                        </div>
+                        <div class="field">
+                            <label>Kích thước nhân vật (<code>enemySize</code>)</label>
+                            <input type="number" id="cd-enemy-size" min="0.5" max="10" step="0.5">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: DECOR -->
+            <section class="tab-panel" id="tab-decor">
+                <div class="page-header">
+                    <div>
+                        <h1>✨ Decor Viền Màn Hình Stream</h1>
+                        <p class="muted">Link OBS Browser Source: <code>http://localhost:3000/decor/index.html</code> (1920×1080) — lưu vào <code>public/decor/decor.json</code>.</p>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary" id="btn-open-decor">↗️ Mở xem thử</button>
+                        <button type="button" class="btn btn-primary" id="btn-save-decor">💾 Lưu &amp; Cập nhật OBS</button>
+                    </div>
+                </div>
+
+                <div class="card" style="max-width: 760px;">
+                    <div class="toggle-list" style="margin-bottom: 18px;">
+                        <label class="toggle-row">
+                            <div>
+                                <div class="toggle-title">Bật hiển thị Decor trên OBS</div>
+                                <div class="toggle-desc">Tắt/bật nhanh toàn bộ khung trang trí sự kiện mà không cần tắt nguồn Browser Source trong OBS.</div>
+                            </div>
+                            <input type="checkbox" id="decor-enabled" class="switch">
+                        </label>
+                        <label class="toggle-row">
+                            <div>
+                                <div class="toggle-title">Hiệu ứng rơi nhẹ (Tuyết / Cánh hoa)</div>
+                                <div class="toggle-desc">Rơi thưa ở rìa màn hình để tạo không khí mà không che tầm nhìn game.</div>
+                            </div>
+                            <input type="checkbox" id="decor-particles" class="switch">
+                        </label>
+                    </div>
+
+                    <div class="field">
+                        <label>Chọn chủ đề sự kiện</label>
+                        <div class="decor-theme-grid" id="decor-theme-grid">
+                            <button type="button" class="decor-theme-card" data-theme="none">
+                                <div class="decor-theme-emoji">🚫</div>
+                                <div class="decor-theme-name">Không decor</div>
+                                <div class="decor-theme-desc">Ẩn hoàn toàn khung trang trí, giữ màn hình stream sạch trơn.</div>
+                            </button>
+                            <button type="button" class="decor-theme-card active" data-theme="christmas">
+                                <div class="decor-theme-emoji">🎄</div>
+                                <div class="decor-theme-name">Giáng Sinh</div>
+                                <div class="decor-theme-desc">Dây thông 12 nhịp đèn nháy, quả châu tròn, vòng nguyệt quế 2 góc trên &amp; tuyết rơi.</div>
+                            </button>
+                            <button type="button" class="decor-theme-card" data-theme="tet">
+                                <div class="decor-theme-emoji">🧧</div>
+                                <div class="decor-theme-name">Tết Nguyên Đán</div>
+                                <div class="decor-theme-desc">Cành hoa mai &amp; hoa đào 2 góc trên, đèn lồng mini đung đưa &amp; cánh hoa rơi nhẹ.</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-row-2" style="margin-top: 16px;">
+                        <div class="field">
+                            <label>Độ mờ Decor (<code>opacity</code>): <strong id="decor-opacity-val">90%</strong></label>
+                            <input type="range" id="decor-opacity" min="0" max="1" step="0.05" value="0.9">
+                        </div>
+                        <div class="field">
+                            <label>Kích thước cụm góc (<code>scale</code>): <strong id="decor-scale-val">100%</strong></label>
+                            <input type="range" id="decor-scale" min="0.5" max="1.5" step="0.05" value="1">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: ENV SETTINGS -->
+            <section class="tab-panel" id="tab-env">
+                <div class="page-header">
+                    <div>
+                        <h1>⚙️ Cài đặt kết nối &amp; API Keys (.env)</h1>
+                        <p class="muted">Lưu trực tiếp vào file <code>.env</code>. Thay đổi có hiệu lực ngay khi bấm Start (riêng <code>PORT</code> cần khởi động lại app).</p>
+                    </div>
+                    <button class="btn btn-primary" id="btn-save-env">💾 Lưu cài đặt .env</button>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header"><h2>APIBank &amp; Ngrok</h2></div>
+                        <div class="field">
+                            <label>Cổng Server (<code>PORT</code>)</label>
+                            <input type="number" id="env-PORT" placeholder="3000">
+                        </div>
+                        <div class="field">
+                            <label>APIBank Webhook Secret (<code>WEBHOOK_SECRET</code>)</label>
+                            <div class="secret-input">
+                                <input type="password" id="env-WEBHOOK_SECRET" autocomplete="off">
+                                <button type="button" class="btn-eye" data-target="env-WEBHOOK_SECRET">👁️</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Ngrok Authtoken (<code>NGROK_AUTHTOKEN</code>)</label>
+                            <div class="secret-input">
+                                <input type="password" id="env-NGROK_AUTHTOKEN" autocomplete="off">
+                                <button type="button" class="btn-eye" data-target="env-NGROK_AUTHTOKEN">👁️</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Ngrok Static Domain (<code>NGROK_DOMAIN</code> — tùy chọn)</label>
+                            <input type="text" id="env-NGROK_DOMAIN" placeholder="ten-mien.ngrok-free.dev">
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h2>Groq AI &amp; YouTube API</h2></div>
+                        <div class="field">
+                            <label>Groq API Key (<code>GROQ_API_KEY</code>)</label>
+                            <div class="secret-input">
+                                <input type="password" id="env-GROQ_API_KEY" autocomplete="off">
+                                <button type="button" class="btn-eye" data-target="env-GROQ_API_KEY">👁️</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Groq Model (<code>GROQ_MODEL</code>)</label>
+                            <input type="text" id="env-GROQ_MODEL" placeholder="qwen/qwen3.8-27b">
+                        </div>
+                        <div class="field">
+                            <label>YouTube Data API v3 Key (<code>YOUTUBE_API_KEY</code> — tùy chọn)</label>
+                            <div class="secret-input">
+                                <input type="password" id="env-YOUTUBE_API_KEY" autocomplete="off">
+                                <button type="button" class="btn-eye" data-target="env-YOUTUBE_API_KEY">👁️</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/admin/app.js"></script>
+</body>
+</html>

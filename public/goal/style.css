@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Playfair+Display:wght@700&family=Palatino:ital,wght@0,400;0,700;1,400&family=Roboto:wght@700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@700;800&family=Lora:wght@700&family=Roboto:wght@700;800&display=swap');
 
 body {
     margin: 0;
@@ -7,187 +7,135 @@ body {
     background: transparent;
 }
 
-#theme-potion,
 #theme-bar,
-#theme-mid-autumn {
+#theme-pandora {
     transition: opacity 0.3s ease;
 }
 
 /* =========================================
-   THEME 1: POTION (BÌNH THỦY TINH)
-   ========================================= */
-#theme-potion {
-    font-family: 'Palatino', 'Times New Roman', serif;
-}
-
-#goal-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    width: 350px;
-}
-
-#goal-title {
-    font-size: 22px;
-    font-weight: bold;
-    color: #ffeba1;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.8), 0 0 10px #ff8c00;
-    text-align: center;
-    margin-bottom: 20px;
-    letter-spacing: 1px;
-}
-
-#widget-body {
-    position: relative;
-    width: 300px;
-    height: 300px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#rotated-flask {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transform: rotate(30deg);
-}
-
-#cork {
-    width: 34px; 
-    height: 15px;
-    background: #5c4033;
-    border: 2px solid #3b2a20;
-    border-bottom: none;
-    border-radius: 0;
-    z-index: 4;
-}
-
-#flask {
-    position: relative;
-    width: 40px;
-    height: 250px;
-    background: linear-gradient(90deg, rgba(30,30,30,0.8) 0%, rgba(255,255,255,0.2) 50%, rgba(20,20,20,0.9) 100%);
-    border: 3px solid #8b7355; 
-    border-radius: 0 0 20px 20px;
-    box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.9), 5px 5px 15px rgba(0,0,0,0.5);
-    overflow: hidden;
-}
-
-#liquid {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 0%;
-    background: linear-gradient(180deg, #1e90ff, #00008b);
-    transition: height 1.5s cubic-bezier(0.4, 0.0, 0.2, 1);
-    box-shadow: 0 -3px 10px rgba(0, 0, 255, 0.6);
-}
-
-#glass-reflection {
-    position: absolute;
-    top: 5%;
-    left: 10%;
-    width: 25%;
-    height: 90%;
-    background: linear-gradient(to right, rgba(255, 255, 255, 0.3), transparent);
-    border-radius: 10px;
-    z-index: 3;
-    pointer-events: none;
-}
-
-#percent-text {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 32px;
-    font-weight: bold;
-    color: #ffffff;
-    text-shadow: 2px 2px 4px #000, 0px 0px 8px #000, 0px 0px 12px rgba(0,0,0,0.8);
-    z-index: 10;
-    font-family: 'Arial', sans-serif;
-}
-
-#goal-text {
-    margin-top: 10px;
-    font-size: 20px;
-    font-weight: bold;
-    color: #ffeba1;
-    text-shadow: 2px 2px 3px #000;
-    background: rgba(0, 0, 0, 0.6);
-    padding: 8px 20px;
-    border: 2px solid #8b7355;
-    border-radius: 8px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.5);
-}
-
-
-/* =========================================
-   THEME 2: BAR (THANH NGANG)
+   CHẾ ĐỘ 1: GOAL DONATE (Thanh ngang phong cách HoMM3, không có hộp Pandora)
    ========================================= */
 #theme-bar {
-    font-family: 'Cinzel', 'Playfair Display', 'Palatino', serif;
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
     position: absolute;
     bottom: 15px;
     left: 0;
     width: 100%;
     box-sizing: border-box;
-    padding: 0 80px; /* Cách hai mép màn hình 80px để enemy không bị cắt khi ở 0% hoặc 100% */
+    padding: 0 80px; /* Cách hai mép màn hình 80px để nhân vật không bị cắt ở 0% hoặc 100% */
 }
 
 #goal-bar-container {
     position: relative;
-    width: 100%; /* Sửa từ 100vw thành 100% để nằm gọn trong padding của theme-bar */
-    height: 40px; 
+    width: 100%;
+    height: 52px;
     box-sizing: border-box;
-    border: 2px solid #b45309;
-    border-top: 1.5px solid #d97706;
-    border-radius: 10px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.75);
+    border: 3px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 8px;
+    box-shadow:
+        inset 0 0 0 2px #4d0d0d,
+        inset 0 0 0 3px rgba(250, 204, 21, 0.5),
+        0 6px 22px rgba(0, 0, 0, 0.9),
+        0 0 18px rgba(212, 160, 48, 0.32);
     transition: box-shadow 0.3s ease;
 }
 
-/* CSS cho nhân vật chạy trên thanh */
+/* 4 đinh tán góc vàng kiểu rương cổ HoMM3 */
+#goal-bar-container::before,
+#goal-bar-container::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 6px;
+    pointer-events: none;
+    z-index: 8;
+    background:
+        radial-gradient(circle at 4px 50%, #fef08a 0 2px, #92400e 2.6px, transparent 3px),
+        radial-gradient(circle at calc(100% - 4px) 50%, #fef08a 0 2px, #92400e 2.6px, transparent 3px);
+}
+#goal-bar-container::before { top: 2px; }
+#goal-bar-container::after { bottom: 2px; }
+
+/* Nhân vật chạy trên thanh (chỉ dùng cho Goal Donate) */
 #bar-character {
     position: absolute;
-    bottom: 100%; /* Đặt ngay phía trên mép của thanh bar */
+    bottom: 100%;
     left: 0%;
-    transform: translateX(-50%); /* Căn giữa ảnh vào đầu thanh process */
-    height: 60px; /* Chiều cao mặc định của ảnh nhân vật */
+    transform: translateX(-50%);
+    height: 60px;
     z-index: 10;
-    transition: left 1s cubic-bezier(0.4, 0, 0.2, 1); /* Mượt mà di chuyển cùng thanh fill */
+    transition: left 1s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.65));
 }
 
-/* Nền thanh bar (Bầu trời đêm trăng rằm) */
+/* Nền gỗ đỏ sơn mài */
 #progress-bar-bg {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: linear-gradient(180deg, #181124 0%, #0d0814 100%);
-    border-radius: 8px;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.04) 0px,
+            rgba(255, 215, 110, 0.04) 2px,
+            transparent 2px,
+            transparent 10px
+        ),
+        linear-gradient(180deg, #5c1010 0%, #3a0707 52%, #240404 100%);
+    border-radius: 5px;
     overflow: hidden;
     z-index: 1;
 }
 
-/* Màu thanh trượt tiến trình (Ánh trăng vàng ấm áp) */
+/* Thanh tiến trình năng lượng xanh sapphire -> vàng ánh kim */
 #progress-fill {
     position: absolute;
     top: 0;
     left: 0;
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, #9a3412 0%, #d97706 40%, #f59e0b 75%, #fef08a 100%);
-    box-shadow: 0 0 15px rgba(245, 158, 11, 0.7);
+    background: linear-gradient(
+        90deg,
+        #1e3a8a 0%,
+        #1d4ed8 32%,
+        #2563eb 58%,
+        #d97706 84%,
+        #facc15 96%,
+        #fef08a 100%
+    );
+    box-shadow:
+        inset 0 2px 4px rgba(254, 240, 138, 0.4),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.65),
+        0 0 18px rgba(250, 204, 21, 0.75);
     transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 2;
+}
+
+#progress-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        110deg,
+        transparent 0%,
+        rgba(254, 240, 138, 0.28) 48%,
+        transparent 62%
+    );
+    background-size: 220% 100%;
+    animation: barShimmer 3.8s linear infinite;
+}
+
+@keyframes barShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -120% 0; }
 }
 
 /* Phần chữ đè lên trên thanh progress */
@@ -200,17 +148,20 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 18px;
+    padding: 0 20px;
     box-sizing: border-box;
     z-index: 5;
     pointer-events: none;
 }
 
 #text-overlay div {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    color: #ffffff;
-    text-shadow: 1px 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(180, 83, 9, 0.8);
+    color: #fef3c7;
+    text-shadow:
+        1px 1px 0 #2b0707,
+        2px 2px 5px rgba(0, 0, 0, 0.95),
+        0 0 10px rgba(217, 119, 6, 0.65);
     letter-spacing: 1px;
     flex: 1;
 }
@@ -224,194 +175,419 @@ body {
 
 .text-center {
     text-align: center;
+    color: #ffffff !important;
+    font-size: 18px !important;
 }
 
 .text-right {
     text-align: right;
+    color: #fef08a !important;
 }
 
 /* Hiệu ứng khi thanh bar đạt 100% */
 .bar-completed {
-    box-shadow: 0 0 20px #f59e0b, 0 4px 15px rgba(0, 0, 0, 0.9) !important;
+    box-shadow:
+        inset 0 0 0 2px #4d0d0d,
+        0 0 24px #facc15,
+        0 4px 18px rgba(0, 0, 0, 0.9) !important;
     animation: barGlow 1.5s infinite alternate ease-in-out;
 }
 
 @keyframes barGlow {
     0% {
-        box-shadow: 0 0 10px rgba(245, 158, 11, 0.5), 0 4px 15px rgba(0, 0, 0, 0.85);
+        box-shadow: inset 0 0 0 2px #4d0d0d, 0 0 14px rgba(250, 204, 21, 0.55), 0 6px 20px rgba(0, 0, 0, 0.9);
     }
     100% {
-        box-shadow: 0 0 25px rgba(254, 240, 138, 0.95), 0 0 40px rgba(245, 158, 11, 0.7), 0 4px 15px rgba(0, 0, 0, 0.85);
+        box-shadow: inset 0 0 0 2px #4d0d0d, 0 0 28px rgba(254, 240, 138, 0.95), 0 0 44px rgba(37, 99, 235, 0.75);
     }
 }
 
 /* =========================================
-   THEME 3: MID-AUTUMN (TRUNG THU - KHUNG ẢNH LỚN LÀM TÂM ĐIỂM)
+   CHẾ ĐỘ 2: GOAL GIỜ STREAM — PANDORA'S BOX PLAQUE (HoMM3)
+   Căn trái dưới, không thanh progress, không quái vật + Panel hướng dẫn định kỳ bên phải
    ========================================= */
-#theme-mid-autumn {
-    font-family: 'Palatino', 'Cinzel', 'Playfair Display', serif;
+#theme-pandora {
     position: absolute;
-    bottom: 25px;
+    bottom: 22px;
+    left: 26px;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 18px 0 4px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+#pandora-plaque {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 380px;
+    max-width: 760px;
+    padding: 14px 24px 14px 18px;
+    box-sizing: border-box;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.045) 0px,
+            rgba(255, 215, 110, 0.045) 2px,
+            transparent 2px,
+            transparent 11px
+        ),
+        radial-gradient(circle at 18% 50%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
+        linear-gradient(180deg, #631111 0%, #3d0808 55%, #230404 100%);
+    border: 3.5px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 12px;
+    box-shadow:
+        inset 0 0 0 2px #4a0a0a,
+        inset 0 0 0 3.5px rgba(250, 204, 21, 0.55),
+        inset 0 0 24px rgba(0, 0, 0, 0.55),
+        0 10px 28px rgba(0, 0, 0, 0.9),
+        0 0 22px rgba(212, 160, 48, 0.3);
+}
+
+/* 4 đinh tán vàng góc bảng Pandora */
+#pandora-plaque::before,
+#pandora-plaque::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 8px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 4px 50%, #fef08a 0 2.5px, #92400e 3.2px, transparent 3.6px),
+        radial-gradient(circle at calc(100% - 4px) 50%, #fef08a 0 2.5px, #92400e 3.2px, transparent 3.6px);
+}
+#pandora-plaque::before { top: 4px; }
+#pandora-plaque::after { bottom: 4px; }
+
+/* Hàng phía trên bên trái panel Goal giờ stream: Noel Behemoth + Top 1 tương tác */
+#pandora-top-row {
+    position: absolute;
+    bottom: calc(100% - 3px);
+    left: 24px;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    pointer-events: none;
+    z-index: 15;
+}
+
+/* Noel Ancient Behemoth */
+#pandora-behemoth {
+    display: block;
+    height: 130px;
+    width: auto;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.75));
+}
+
+/* Khung trong suốt bên phải Behemoth hiển thị Avatar + Tên Top 1 tương tác */
+#pandora-top1 {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 8px;
+    background: transparent;
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+#pandora-top1.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.top1-avatar-wrap {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 2.5px solid #eab308;
+    border-top-color: #fef08a;
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.85),
+        0 0 14px rgba(250, 204, 21, 0.55);
+    background: transparent;
+}
+
+.top1-crown {
+    position: absolute;
+    top: -15px;
     left: 50%;
     transform: translateX(-50%);
-    width: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    box-sizing: border-box;
+    font-size: 16px;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9));
     pointer-events: none;
 }
 
-/* Thẻ ảnh tổng thể (Tĩnh, không di chuyển theo donate) */
-#mid-autumn-card {
-    position: relative;
-    width: var(--card-width, 280px); /* Bức ảnh to làm tâm điểm */
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    box-sizing: border-box;
-    filter: drop-shadow(0 10px 25px rgba(0, 0, 0, 0.85));
-}
-
-/* Chiếc khung ảnh lớn sang trọng (Cắt bớt ảnh thừa, tuyệt đối không tràn viền) */
-#mid-autumn-frame {
-    position: relative;
-    width: 100%;
-    height: var(--frame-height, 200px); /* Kích thước ảnh lớn rõ nét */
-    box-sizing: border-box;
-    background: #140d07;
-    border: 3.5px solid #f59e0b; /* Viền vàng hoàng gia / ánh trăng */
-    outline: 2px solid #78350f; /* Viền gỗ gụ sẫm */
-    outline-offset: -1px;
-    border-bottom: none; /* Nối liền mạch với thanh title bên dưới */
-    border-radius: 12px 12px 0 0;
-    overflow: hidden; /* CỰC KỲ QUAN TRỌNG: Ảnh đời thường không bao giờ tràn ra ngoài khung */
-}
-
-/* Ảnh đời thường bên trong khung */
-.frame-photo {
+#pandora-top1-avatar {
     width: 100%;
     height: 100%;
-    object-fit: cover; /* Tự động cắt phần ảnh thừa vừa vặn trong khung, giữ đúng tỉ lệ, không méo hình */
-    object-position: center;
+    border-radius: 50%;
+    object-fit: cover;
     display: block;
-    transition: opacity 0.4s ease-in-out, transform 0.4s ease-in-out;
 }
 
-/* Hiệu ứng chuyển mượt mà khi đổi ảnh giữa các bậc Goal */
-.photo-transition {
-    opacity: 0;
-    transform: scale(0.96);
-}
-
-/* Placeholder khi chưa có file ảnh hoặc ảnh lỗi */
-.frame-placeholder {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #2e1065, #78350f);
-    color: #fef08a;
-}
-
-.placeholder-icon {
-    font-size: 38px;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
-}
-
-.placeholder-text {
-    font-size: 12px;
-    font-weight: bold;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #fef08a;
-    margin-top: 6px;
-    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
-}
-
-/* Thanh donate nhỏ liền kề bên dưới - Nơi chứa Title và thanh tiến trình */
-#mid-autumn-bar-wrapper {
-    position: relative;
-    width: 100%;
-    height: 38px;
-    box-sizing: border-box;
-    border: 2px solid #b45309;
-    border-top: 1.5px solid #d97706;
-    border-radius: 0 0 10px 10px;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.75);
-}
-
-/* Nền thanh bar (Bầu trời đêm trăng rằm) */
-#mid-autumn-bar-bg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(180deg, #181124 0%, #0d0814 100%);
-    z-index: 1;
-}
-
-/* Màu thanh trượt tiến trình (Ánh trăng vàng ấm áp) */
-#mid-autumn-progress-fill {
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #9a3412 0%, #d97706 40%, #f59e0b 75%, #fef08a 100%);
-    box-shadow: 0 0 15px rgba(245, 158, 11, 0.7);
-    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
-    z-index: 2;
-}
-
-/* Khối chữ Tiêu đề (Đè lên giữa thanh progress) */
-#mid-autumn-title-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 12px;
-    box-sizing: border-box;
-    z-index: 5;
-    pointer-events: none;
-}
-
-#mid-autumn-title-text {
-    font-size: 15px;
+#pandora-top1-name {
+    max-width: 135px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: rgba(20, 6, 6, 0.72);
+    border: 1px solid rgba(234, 179, 8, 0.7);
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    font-size: 14px;
     font-weight: 700;
-    color: #ffffff;
-    text-shadow: 1px 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(180, 83, 9, 0.8);
-    letter-spacing: 1px;
+    color: #fef08a;
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-shadow: 0 1px 3px #000;
+}
+
+/* Huy hiệu tròn xanh sapphire viền vàng chứa hộp Pandora */
+#pandora-emblem {
+    flex: 0 0 auto;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 35% 30%, #3b82f6 0%, #1d4ed8 48%, #0f172a 100%);
+    border: 3px solid #eab308;
+    border-top-color: #fef08a;
+    box-shadow:
+        inset 0 0 12px rgba(254, 240, 138, 0.5),
+        0 0 0 2.5px #4d0d0d,
+        0 4px 16px rgba(0, 0, 0, 0.9),
+        0 0 20px rgba(37, 99, 235, 0.65);
+    transition: box-shadow 0.3s ease;
+}
+
+#pandora-box-img {
+    width: 52px;
+    height: 52px;
+    margin-left: -8px;
+    margin-top: 1px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px rgba(254, 240, 138, 0.55));
+    animation: pandoraFloat 3s ease-in-out infinite;
+}
+
+@keyframes pandoraFloat {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50% { transform: translateY(-3px) scale(1.05); }
+}
+
+/* Khối 2 mục text: Description + Tổng giờ */
+#pandora-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    flex: 1;
+    min-width: 0;
+}
+
+#pandora-description {
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    font-size: 23px;
+    font-weight: 800;
+    color: #fef3c7;
+    letter-spacing: 0.8px;
+    text-shadow:
+        1px 1px 0 #2b0707,
+        2px 2px 6px rgba(0, 0, 0, 0.95),
+        0 0 12px rgba(217, 119, 6, 0.65);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#pandora-hours {
+    flex: 0 0 auto;
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    font-size: 26px;
+    font-weight: 800;
+    color: #fef08a;
+    background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 58%, #172554 100%);
+    border: 2.5px solid #eab308;
+    border-top-color: #fef08a;
+    border-radius: 8px;
+    padding: 6px 18px;
+    box-shadow:
+        inset 0 0 12px rgba(250, 204, 21, 0.4),
+        0 3px 12px rgba(0, 0, 0, 0.9),
+        0 0 14px rgba(37, 99, 235, 0.45);
+    text-shadow: 0 2px 4px #000, 0 0 12px rgba(250, 204, 21, 0.85);
+    letter-spacing: 1.2px;
+    white-space: nowrap;
+}
+
+#pandora-hours::before {
+    content: "★ ";
+    color: #facc15;
+    font-size: 20px;
+    vertical-align: 2px;
+}
+
+/* Hiệu ứng nháy sáng khi có Like / Sub / Donate cộng giờ */
+#pandora-plaque.pandora-pulse {
+    animation: pandoraBonusPulse 0.85s ease-out;
+}
+
+#pandora-plaque.pandora-pulse #pandora-emblem {
+    box-shadow:
+        inset 0 0 18px rgba(254, 240, 138, 0.95),
+        0 0 0 2.5px #7f1d1d,
+        0 0 30px rgba(250, 204, 21, 0.95),
+        0 0 46px rgba(59, 130, 246, 0.9);
+}
+
+#pandora-plaque.pandora-pulse #pandora-hours {
+    animation: hoursBump 0.55s ease-out;
+}
+
+@keyframes pandoraBonusPulse {
+    0% { box-shadow: inset 0 0 0 2px #4a0a0a, 0 10px 28px rgba(0, 0, 0, 0.9); }
+    40% { box-shadow: inset 0 0 0 2px #4a0a0a, 0 0 32px rgba(254, 240, 138, 0.95), 0 0 50px rgba(37, 99, 235, 0.85); }
+    100% { box-shadow: inset 0 0 0 2px #4a0a0a, 0 10px 28px rgba(0, 0, 0, 0.9), 0 0 22px rgba(212, 160, 48, 0.3); }
+}
+
+@keyframes hoursBump {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Hiệu ứng chữ bay lên khi cộng thêm phút */
+#bonus-popup-container {
+    position: absolute;
+    right: 22px;
+    bottom: 100%;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.bonus-popup {
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: #fef08a;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 14px rgba(245, 158, 11, 0.95);
+    white-space: nowrap;
+    animation: bonusFloatUp 2.1s ease-out forwards;
+}
+
+@keyframes bonusFloatUp {
+    0% { opacity: 0; transform: translateY(8px) scale(0.85); }
+    18% { opacity: 1; transform: translateY(-6px) scale(1.08); }
+    100% { opacity: 0; transform: translateY(-48px) scale(0.95); }
+}
+
+/* =========================================
+   PANEL NHỎ BÊN PHẢI: HƯỚNG DẪN CÁCH CỘNG GIỜ (Hợp theme Pandora's Box HoMM3)
+   ========================================= */
+#pandora-guide-panel {
+    position: relative;
+    padding: 15px 24px;
+    min-width: 360px;
+    box-sizing: border-box;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.04) 0px,
+            rgba(255, 215, 110, 0.04) 2px,
+            transparent 2px,
+            transparent 11px
+        ),
+        linear-gradient(180deg, #581010 0%, #330606 58%, #1e0303 100%);
+    border: 3.5px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 12px;
+    box-shadow:
+        inset 0 0 0 2px #4a0a0a,
+        inset 0 0 0 3.5px rgba(250, 204, 21, 0.45),
+        0 10px 26px rgba(0, 0, 0, 0.88),
+        0 0 18px rgba(37, 99, 235, 0.25);
+    opacity: 0;
+    transform: translateX(-18px) scale(0.96);
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#pandora-guide-panel.visible {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+}
+
+#pandora-guide-panel::before,
+#pandora-guide-panel::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 8px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 4px 50%, #fef08a 0 2.4px, #92400e 3.1px, transparent 3.5px),
+        radial-gradient(circle at calc(100% - 4px) 50%, #fef08a 0 2.4px, #92400e 3.1px, transparent 3.5px);
+}
+#pandora-guide-panel::before { top: 4px; }
+#pandora-guide-panel::after { bottom: 4px; }
+
+.guide-header {
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    font-size: 19px;
+    font-weight: 800;
+    color: #fde047;
+    letter-spacing: 1.2px;
     text-align: center;
-    transition: transform 0.3s ease, opacity 0.3s ease;
+    padding-bottom: 9px;
+    margin-bottom: 9px;
+    border-bottom: 1.5px solid rgba(250, 204, 21, 0.38);
+    text-shadow: 0 2px 4px #000;
 }
 
-/* Hiệu ứng khi hoàn thành 100% tất cả 4 goal */
-.mid-autumn-completed #mid-autumn-card {
-    filter: drop-shadow(0 0 20px #f59e0b) drop-shadow(0 10px 25px rgba(0, 0, 0, 0.9));
-    animation: midAutumnGlow 1.5s infinite alternate ease-in-out;
+.guide-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-@keyframes midAutumnGlow {
-    0% {
-        filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.5)) drop-shadow(0 10px 25px rgba(0, 0, 0, 0.85));
-    }
-    100% {
-        filter: drop-shadow(0 0 25px rgba(254, 240, 138, 0.95)) drop-shadow(0 0 45px rgba(245, 158, 11, 0.7)) drop-shadow(0 10px 25px rgba(0, 0, 0, 0.85));
-    }
+.guide-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fef3c7;
+    text-shadow: 0 2px 4px #000;
+    white-space: nowrap;
+}
+
+.guide-val {
+    font-size: 21px;
+    font-weight: 800;
+    color: #fef08a;
+    background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
+    border: 2px solid #eab308;
+    border-radius: 7px;
+    padding: 2px 12px;
+    box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.35);
 }

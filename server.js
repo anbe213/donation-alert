@@ -3,9 +3,34 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
-const ngrok = require('@ngrok/ngrok');
+const fs = require('fs');
+
+// Tự động tạo các file config runtime từ file *.example.json khi clone sang máy mới
+function ensureRuntimeConfigs() {
+    const pairs = [
+        ['public/alert/config.json', 'public/alert/config.example.json'],
+        ['public/goal/goal.json', 'public/goal/goal.example.json'],
+        ['public/like/like.json', 'public/like/like.example.json'],
+        ['public/countdown/countdown.json', 'public/countdown/countdown.example.json'],
+        ['public/decor/decor.json', 'public/decor/decor.example.json']
+    ];
+    for (const [targetRel, exampleRel] of pairs) {
+        const targetPath = path.join(__dirname, targetRel);
+        const examplePath = path.join(__dirname, exampleRel);
+        if (!fs.existsSync(targetPath) && fs.existsSync(examplePath)) {
+            fs.copyFileSync(examplePath, targetPath);
+            console.log(`📄 Đã tự động tạo ${targetRel} từ ${exampleRel}`);
+        }
+    }
+}
+ensureRuntimeConfigs();
 
 const webhookController = require('./controllers/webhookController');
+const systemManager = require('./services/systemManager');
+const likeService = require('./services/youtubeLikeService');
+const streamGoalService = require('./services/streamGoalService');
+const youtubeChatService = require('./services/youtubeChatService');
+const { createAdminRouter, requireLocalhost } = require('./routes/adminRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -16,6 +41,9 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
+
+// Khởi tạo SystemManager để bắt log realtime và quản lý vòng đời Start/Stop
+systemManager.init(io, PORT);
 
 // Middleware lưu lại raw body để verify signature
 app.use(express.json({
@@ -30,20 +58,54 @@ app.use((req, res, next) => {
     next();
 });
 
-// Đã xóa bộ ghi log debug mọi request để tránh rác console
+// Chặn truy cập Control Panel từ bên ngoài (qua Ngrok)
+app.use(['/', '/index.html', '/admin'], (req, res, next) => {
+    if (req.path === '/' || req.path === '/index.html' || req.baseUrl === '/admin') {
+        return requireLocalhost(req, res, next);
+    }
+    next();
+});
 
-// Phục vụ file tĩnh cho Frontend
+let shutdownTimer = null;
+
+function cancelScheduledShutdown() {
+    if (shutdownTimer) {
+        clearTimeout(shutdownTimer);
+        shutdownTimer = null;
+    }
+}
+
+function scheduleShutdown(delayMs = 2500) {
+    cancelScheduledShutdown();
+    shutdownTimer = setTimeout(async () => {
+        console.log('👋 Cửa sổ Donation Studio đã đóng. Tự động tắt server & CMD...');
+        try {
+            await systemManager.stop();
+        } catch (_) {}
+        process.exit(0);
+    }, delayMs);
+}
+
+// API quản trị cho giao diện Control Panel (chỉ cho phép localhost)
+app.use('/api/admin', createAdminRouter(io, { scheduleShutdown, cancelScheduledShutdown }));
+
+// Phục vụ file tĩnh cho Frontend & OBS Widgets
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Định tuyến API Webhook
-app.post('/api/apibank/webhook', webhookController.handleWebhook);
+// Định tuyến API Webhook (chỉ nhận khi hệ thống đang ở trạng thái Start)
+app.post('/api/apibank/webhook', (req, res) => {
+    if (!systemManager.running) {
+        console.log('[Webhook] Hệ thống đang ở trạng thái Dừng (Standby). Trả 503 để APIBank gửi lại sau khi bấm Start.');
+        return res.status(503).send('System is stopped');
+    }
+    return webhookController.handleWebhook(req, res);
+});
 
-// API Test nhanh hiệu ứng Like Goal
-app.get('/api/like/test', (req, res) => {
+// API Test nhanh hiệu ứng Like Goal (chỉ localhost)
+app.get('/api/like/test', requireLocalhost, (req, res) => {
     try {
-        const likeService = require('./services/youtubeLikeService');
         const config = likeService.getLikeConfig();
-        
+
         if (req.query.reset !== undefined) {
             config.current = parseInt(req.query.reset, 10) || 0;
             likeService.saveLikeConfig(config);
@@ -68,6 +130,9 @@ app.get('/api/like/test', (req, res) => {
             title: config.title,
             opacity: config.opacity
         });
+        if (delta > 0) {
+            streamGoalService.applyLikeBonus(delta, io);
+        }
 
         res.send(`Đã cộng thêm +${delta} Like! Tổng hiện tại: ${config.current}/${config.target}`);
     } catch (err) {
@@ -75,20 +140,19 @@ app.get('/api/like/test', (req, res) => {
     }
 });
 
-// API Test nhanh Goal (thử nghiệm tăng hoặc đặt lại số tiền donate current)
-app.get('/api/goal/test', (req, res) => {
+// API Test nhanh Goal (chỉ localhost)
+app.get('/api/goal/test', requireLocalhost, (req, res) => {
     try {
-        const fs = require('fs');
         const goalPath = path.join(__dirname, 'public/goal/goal.json');
         if (fs.existsSync(goalPath)) {
-            let goalData = JSON.parse(fs.readFileSync(goalPath, 'utf8'));
+            const goalData = JSON.parse(fs.readFileSync(goalPath, 'utf8'));
             if (req.query.reset !== undefined) {
                 goalData.current = parseInt(req.query.reset, 10) || 0;
             } else if (req.query.set !== undefined) {
                 goalData.current = parseInt(req.query.set, 10) || 0;
             } else {
                 const add = parseInt(req.query.amount || req.query.delta, 10) || 50000;
-                goalData.current = (goalData.current || 0) + add;
+                goalData.current = (Number(goalData.current) || 0) + add;
             }
             fs.writeFileSync(goalPath, JSON.stringify(goalData, null, 2), 'utf8');
             io.emit('update_goal', goalData);
@@ -102,30 +166,39 @@ app.get('/api/goal/test', (req, res) => {
 
 // Socket.io kết nối
 io.on('connection', (socket) => {
-    console.log('[Socket] Một client OBS (Frontend) vừa kết nối.');
-    
+    const remote = socket.handshake.address || '';
+    const hasForwarded = Boolean(socket.handshake.headers['x-forwarded-for'] || socket.handshake.headers['x-forwarded-host']);
+    const isLocalSocket = !hasForwarded && (remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1');
+
+    socket.on('join_admin', () => {
+        if (!isLocalSocket) return;
+        cancelScheduledShutdown();
+        socket.join('admin');
+        socket.emit('system_status', systemManager.getStatus());
+    });
+
     // Gửi trạng thái Goal khi có client yêu cầu
     socket.on('request_goal_init', () => {
         try {
-            const fs = require('fs');
-            const goalPath = path.join(__dirname, 'public/goal/goal.json');
-            if (fs.existsSync(goalPath)) {
-                const goalData = JSON.parse(fs.readFileSync(goalPath, 'utf8'));
-                socket.emit('update_goal', goalData);
-            }
+            const goalPayload = streamGoalService.buildGoalPayload(streamGoalService.getGoalConfig());
+            socket.emit('update_goal', goalPayload);
+            socket.emit('update_top_chatter', youtubeChatService.getTopChatter());
         } catch (e) {
             console.error('[Socket] Lỗi đọc goal.json:', e.message);
         }
     });
 
+    socket.on('request_top_chatter_init', () => {
+        socket.emit('update_top_chatter', youtubeChatService.getTopChatter());
+    });
+
     // Gửi trạng thái Countdown khi có client yêu cầu
     socket.on('request_countdown_init', () => {
         try {
-            const fs = require('fs');
             const cdPath = path.join(__dirname, 'public/countdown/countdown.json');
             if (fs.existsSync(cdPath)) {
-                let cdData = JSON.parse(fs.readFileSync(cdPath, 'utf8'));
-                if (!cdData.real_start_time || cdData.real_start_time.trim() === "") {
+                const cdData = JSON.parse(fs.readFileSync(cdPath, 'utf8'));
+                if (!cdData.real_start_time || cdData.real_start_time.trim() === '') {
                     cdData.real_start_time = new Date().toISOString();
                     fs.writeFileSync(cdPath, JSON.stringify(cdData, null, 2), 'utf8');
                 }
@@ -139,7 +212,6 @@ io.on('connection', (socket) => {
     // Gửi trạng thái Like Goal khi có client yêu cầu
     socket.on('request_like_init', () => {
         try {
-            const likeService = require('./services/youtubeLikeService');
             const config = likeService.getLikeConfig();
             socket.emit('update_like', {
                 current: config.current,
@@ -152,142 +224,40 @@ io.on('connection', (socket) => {
             console.error('[Socket] Lỗi đọc like.json:', e.message);
         }
     });
-
-    socket.on('disconnect', () => {
-        console.log('[Socket] Client OBS đã ngắt kết nối.');
+    // Gửi trạng thái Decor màn hình khi có client yêu cầu
+    socket.on('request_decor_init', () => {
+        try {
+            const decorPath = path.join(__dirname, 'public/decor/decor.json');
+            if (fs.existsSync(decorPath)) {
+                const decorData = JSON.parse(fs.readFileSync(decorPath, 'utf8'));
+                socket.emit('update_decor', decorData);
+            }
+        } catch (e) {
+            console.error('[Socket] Lỗi đọc decor.json:', e.message);
+        }
     });
 });
 
-// --- Khởi tạo dịch vụ quét Like YouTube định kỳ ---
-try {
-    const likeService = require('./services/youtubeLikeService');
-    likeService.startLikePoller(io);
-} catch (e) {
-    console.error('❌ Lỗi khởi động dịch vụ Like:', e.message);
-}
-
-// --- Khởi tạo và Tick tự động cho Subathon Countdown ---
-try {
-    const fs = require('fs');
-    const cdPath = path.join(__dirname, 'public/countdown/countdown.json');
-    if (fs.existsSync(cdPath)) {
-        let cdData = JSON.parse(fs.readFileSync(cdPath, 'utf8'));
-        // Khi server khởi động, mốc tính thời gian (real_start_time) được làm mới thành lúc này,
-        // để thời gian trong lúc server tắt (đi ngủ) không bị cộng vào.
-        cdData.real_start_time = new Date().toISOString();
-        fs.writeFileSync(cdPath, JSON.stringify(cdData, null, 2), 'utf8');
-    }
-    
-    const parseTime = (str) => {
-        const parts = (str || "00:00:00").split(':').map(Number);
-        return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
-    };
-    const formatTime = (totalSec) => {
-        let h = Math.floor(totalSec / 3600);
-        let m = Math.floor((totalSec % 3600) / 60);
-        let s = Math.floor(totalSec % 60);
-        return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    };
-
-    // Vòng lặp tick mỗi 60 giây (Lưu tiến độ vào ổ cứng)
-    setInterval(() => {
-        try {
-            if (fs.existsSync(cdPath)) {
-                let cdData = JSON.parse(fs.readFileSync(cdPath, 'utf8'));
-                if (cdData.real_start_time) {
-                    let startSec = parseTime(cdData.start);
-                    let realStart = new Date(cdData.real_start_time).getTime();
-                    let now = Date.now();
-                    let elapsed = Math.floor((now - realStart) / 1000);
-                    
-                    if (elapsed >= 60) {
-                        let newStartSec = startSec + elapsed;
-                        cdData.start = formatTime(newStartSec);
-                        cdData.real_start_time = new Date(now).toISOString();
-                        fs.writeFileSync(cdPath, JSON.stringify(cdData, null, 2), 'utf8');
-                        io.emit('update_countdown', cdData); // Gửi bản cập nhật cho client
-                    }
-                }
-            }
-        } catch(e) {}
-    }, 60000); // 1 phút / lần
-} catch (e) {
-    console.error('[Countdown Init Error]:', e.message);
-}
-
-// Khởi chạy Server
+// Khởi chạy Server (mặc định ở trạng thái Standby chờ bấm Start trên giao diện Control Panel)
 server.listen(PORT, async () => {
     console.log(`\n===========================================`);
-    console.log(`🚀 Server đang chạy tại: http://localhost:${PORT}`);
-    console.log(`🔗 Alert:     http://localhost:${PORT}/alert/index.html`);
-    console.log(`🔗 Goal:      http://localhost:${PORT}/goal/index.html`);
-    console.log(`🔗 Countdown: http://localhost:${PORT}/countdown/index.html`);
-    console.log(`🔗 Like Goal: http://localhost:${PORT}/like/index.html`);
+    console.log(`🖥️  Control Panel: http://localhost:${PORT}/`);
+    console.log(`🔗 Alert:         http://localhost:${PORT}/alert/index.html`);
+    console.log(`🔗 Goal:          http://localhost:${PORT}/goal/index.html`);
+    console.log(`🔗 Countdown:     http://localhost:${PORT}/countdown/index.html`);
+    console.log(`🔗 Like Goal:     http://localhost:${PORT}/like/index.html`);
+    console.log(`🔗 Decor:         http://localhost:${PORT}/decor/index.html`);
+    console.log(`⏸️  Trạng thái: Đang chờ bấm nút START trên giao diện.`);
     console.log(`===========================================\n`);
 
-    // Kiểm tra kết nối Groq API
-    try {
-        const fs = require('fs');
-        const configPath = path.join(__dirname, 'public/alert/config.json');
-        if (fs.existsSync(configPath)) {
-            const configData = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-            if (configData.enable_ai_parsing) {
-                console.log('🤖 Đang kiểm tra kết nối Groq API (AI Parsing)...');
-                const groqKey = process.env.GROQ_API_KEY;
-                const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-                
-                if (!groqKey || groqKey.includes('your_groq_api_key') || groqKey.trim() === '') {
-                    console.log('⚠️  CẢNH BÁO: Bạn đã bật AI Parsing nhưng chưa cấu hình GROQ_API_KEY trong file .env');
-                    console.log('⚠️  Hệ thống sẽ tự động chuyển về chế độ Regex truyền thống.');
-                } else {
-                    const response = await fetch('https://api.groq.com/openai/v1/models', {
-                        method: 'GET',
-                        headers: { 'Authorization': `Bearer ${groqKey}` }
-                    });
-                    if (response.ok) {
-                        console.log(`✅ GROQ API KẾT NỐI THÀNH CÔNG! (Model sẵn sàng: ${groqModel})`);
-                    } else {
-                        console.log(`❌ LỖI KẾT NỐI GROQ API: Bị từ chối (Mã lỗi HTTP ${response.status}). Vui lòng kiểm tra lại API Key.`);
-                    }
-                }
-            } else {
-                console.log('ℹ️  Tính năng AI Parsing đang tắt (Sử dụng cắt chữ Regex truyền thống).');
-            }
-        }
-    } catch (e) {
-        console.error('❌ Lỗi khi kiểm tra AI config:', e.message);
-    }
-    console.log('');
-
-    // Tự động thiết lập đường hầm Ngrok
-    try {
-        console.log('Đang khởi tạo đường hầm Ngrok...');
-        
-        const ngrokOptions = {
-            port: PORT,
-            authtoken: process.env.NGROK_AUTHTOKEN || undefined
-        };
-
-        if (process.env.NGROK_DOMAIN) {
-             ngrokOptions.domain = process.env.NGROK_DOMAIN;
-        }
-
-        const listener = await ngrok.connect(ngrokOptions);
-        
-        console.log(`\n===========================================`);
-        console.log(`✅ NGROK ĐÃ KẾT NỐI THÀNH CÔNG!`);
-        console.log(`👉 Link Webhook của bạn là: ${listener.url()}/api/apibank/webhook`);
-        console.log(`👉 Hãy copy link này và dán vào phần quản lý Webhook của APIBank.`);
-        console.log(`===========================================\n`);
-    } catch (error) {
-        console.error('❌ Lỗi khi khởi tạo Ngrok:', error.message);
-        console.error('Hãy kiểm tra lại xem NGROK_AUTHTOKEN có đúng không, hoặc Ngrok có đang chạy ở đâu đó không.');
+    if (process.argv.includes('--autostart') || process.env.AUTO_START === 'true') {
+        await systemManager.start();
     }
 });
 
-// Đóng ngrok khi thoát app
+// Đóng dịch vụ gọn gàng khi thoát app
 process.on('SIGINT', async () => {
-    console.log("Đang đóng server...");
-    await ngrok.disconnect();
+    console.log('Đang đóng server...');
+    await systemManager.stop();
     process.exit(0);
 });

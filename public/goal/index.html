@@ -8,38 +8,18 @@
 </head>
 <body>
 
-    <!-- THEME 1: POTION (Bình máu) -->
-    <div id="theme-potion" style="display: none;">
-        <div id="goal-container">
-            <div id="goal-title">Loading Goal...</div>
-            
-            <div id="widget-body">
-                <div id="rotated-flask">
-                    <div id="cork"></div>
-                    <div id="flask">
-                        <div id="liquid"></div>
-                        <div id="glass-reflection"></div>
-                    </div>
-                </div>
-                <div id="percent-text">0%</div>
-            </div>
-
-            <div id="goal-text">0 / 0</div>
-        </div>
-    </div>
-
-    <!-- THEME 2: BAR (Thanh ngang) -->
+    <!-- CHẾ ĐỘ 1: GOAL DONATE THƯỜNG (Thanh ngang HoMM3 kèm nhân vật chạy trên đầu, không có icon Pandora) -->
     <div id="theme-bar" style="display: none;">
         <div id="goal-bar-container">
             <!-- Nhân vật chạy trên thanh -->
             <img id="bar-character" src="" alt="enemy">
 
-            <!-- Phần chứa background xám và thanh trượt màu xanh -->
+            <!-- Phần chứa nền gỗ đỏ và thanh trượt sapphire-vàng -->
             <div id="progress-bar-bg">
                 <div id="progress-fill"></div>
             </div>
 
-            <!-- Phần chữ đè lên trên thanh progress -->
+            <!-- 3 mục chữ: Tiêu đề / Hiện tại / Mục tiêu -->
             <div id="text-overlay">
                 <div id="bar-title-text" class="text-left">Loading...</div>
                 <div id="bar-current-text" class="text-center">0</div>
@@ -48,31 +28,40 @@
         </div>
     </div>
 
-    <!-- THEME 3: MID-AUTUMN (Trung Thu - Khung ảnh lớn làm tâm điểm) -->
-    <div id="theme-mid-autumn" style="display: none;">
-        <div id="mid-autumn-card">
-            <!-- Khung ảnh lớn sang trọng (Tâm điểm chính, tĩnh, khóa viền 100% không tràn) -->
-            <div id="mid-autumn-frame">
-                <img id="mid-autumn-photo" class="frame-photo" src="" alt="Goal Photo">
-                <!-- Placeholder khi ảnh chưa tải được hoặc chưa cấu hình -->
-                <div id="mid-autumn-placeholder" class="frame-placeholder">
-                    <div class="placeholder-icon">🥮</div>
-                    <div class="placeholder-text">Trung Thu</div>
+    <!-- CHẾ ĐỘ 2: GOAL GIỜ STREAM (Theme Pandora's Box HoMM3 — Không thanh progress) -->
+    <div id="theme-pandora" style="display: none;">
+        <div id="pandora-plaque">
+            <!-- Hàng phía trên bên trái: Noel Ancient Behemoth + Avatar Top 1 tương tác bên phải -->
+            <div id="pandora-top-row">
+                <img id="pandora-behemoth" src="assets/ancient_behemoth_noel.webp" alt="Noel Ancient Behemoth">
+
+                <div id="pandora-top1" aria-hidden="true">
+                    <div class="top1-avatar-wrap">
+                        <span class="top1-crown">👑</span>
+                        <img id="pandora-top1-avatar" src="" alt="Top 1" referrerpolicy="no-referrer">
+                    </div>
+                    <div id="pandora-top1-name"></div>
                 </div>
             </div>
 
-            <!-- Thanh donate nhỏ liền kề bên dưới làm nơi chứa title và thanh tiến trình -->
-            <div id="mid-autumn-bar-wrapper">
-                <div id="mid-autumn-bar-bg">
-                    <!-- Thanh fill tiến trình màu vàng ánh trăng -->
-                    <div id="mid-autumn-progress-fill"></div>
-                </div>
+            <div id="bonus-popup-container"></div>
 
-                <!-- Tiêu đề của bậc Goal hiện tại (Ẩn toàn bộ số tiền) -->
-                <div id="mid-autumn-title-overlay">
-                    <span id="mid-autumn-title-text">Loading Goal...</span>
-                </div>
+            <!-- Huy hiệu hộp Pandora (HoMM3) -->
+            <div id="pandora-emblem" aria-hidden="true">
+                <img id="pandora-box-img" src="assets/pandora_box.png" alt="Pandora's Box">
             </div>
+
+            <!-- Chỉ 2 mục text: 1. Description, 2. Tổng số giờ stream -->
+            <div id="pandora-info">
+                <div id="pandora-description">STREAM ĐẦU NĂM</div>
+                <div id="pandora-hours">8h 00p</div>
+            </div>
+        </div>
+
+        <!-- Panel nhỏ bên phải hiện định kỳ mỗi X giây hướng dẫn cách cộng giờ -->
+        <div id="pandora-guide-panel" aria-hidden="true">
+            <div class="guide-header">✦ CỘNG GIỜ STREAM ✦</div>
+            <div id="pandora-guide-list" class="guide-list"></div>
         </div>
     </div>
 

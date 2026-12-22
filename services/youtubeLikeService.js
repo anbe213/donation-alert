@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const streamGoalService = require('./streamGoalService');
 
 const likeConfigPath = path.join(__dirname, '../public/like/like.json');
 
@@ -58,7 +59,7 @@ async function fetchYouTubeLikes(rawInput) {
     if (apiKey && apiKey.trim() !== '') {
         try {
             const url = `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${trimmedId}&key=${apiKey}`;
-            const res = await fetch(url);
+            const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
             if (res.ok) {
                 const data = await res.json();
                 if (data.items && data.items.length > 0 && data.items[0].statistics) {
@@ -80,7 +81,8 @@ async function fetchYouTubeLikes(rawInput) {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
                 'Accept-Language': 'vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7'
-            }
+            },
+            signal: AbortSignal.timeout(10000)
         });
 
         if (!res.ok) {
@@ -120,11 +122,33 @@ async function fetchYouTubeLikes(rawInput) {
     return null;
 }
 
+let pollerTimer = null;
+let pollerRunning = false;
+
+// Dừng bộ quét tự động số like
+function stopLikePoller() {
+    pollerRunning = false;
+    if (pollerTimer) {
+        clearTimeout(pollerTimer);
+        pollerTimer = null;
+    }
+    console.log('⏹️ Đã dừng dịch vụ đồng bộ Like Goal (YouTube).');
+}
+
+function isLikePollerRunning() {
+    return pollerRunning;
+}
+
 // Khởi chạy bộ quét tự động số like
 function startLikePoller(io) {
+    if (pollerRunning) {
+        return;
+    }
+    pollerRunning = true;
     console.log('👍 Khởi tạo dịch vụ đồng bộ Like Goal (YouTube)...');
 
     const checkLikes = async () => {
+        if (!pollerRunning) return;
         const config = getLikeConfig();
         const videoId = config.youtube_video_id;
 
@@ -133,61 +157,76 @@ function startLikePoller(io) {
         }
 
         const latestLikes = await fetchYouTubeLikes(videoId);
+        if (!pollerRunning) return;
         if (latestLikes !== null && latestLikes !== undefined) {
-            const currentLikes = typeof config.current === 'number' ? config.current : 0;
+            // Đọc lại config mới nhất trước khi ghi để tránh ghi đè chỉnh sửa thủ công (opacity/title/target)
+            const latestConfig = getLikeConfig();
+            const currentLikes = typeof latestConfig.current === 'number' ? latestConfig.current : 0;
             
             if (latestLikes > currentLikes) {
                 const delta = latestLikes - currentLikes;
-                console.log(`[LikeService] 🎉 PHÁT HIỆN LIKE MỚI: +${delta} like! (Tổng: ${latestLikes}/${config.target})`);
+                console.log(`[LikeService] 🎉 PHÁT HIỆN LIKE MỚI: +${delta} like! (Tổng: ${latestLikes}/${latestConfig.target})`);
                 
-                config.current = latestLikes;
-                saveLikeConfig(config);
+                latestConfig.current = latestLikes;
+                saveLikeConfig(latestConfig);
 
                 // Phát tín hiệu Socket.io xuống OBS
                 io.emit('update_like', {
-                    current: config.current,
-                    target: config.target,
+                    current: latestConfig.current,
+                    target: latestConfig.target,
                     delta: delta,
-                    title: config.title,
-                    opacity: config.opacity
+                    title: latestConfig.title,
+                    opacity: latestConfig.opacity
                 });
+
+                // Tích hợp cộng phút thưởng vào Goal nếu đang bật chế độ Tính Giờ Stream
+                try {
+                    streamGoalService.applyLikeBonus(delta, io);
+                } catch (e) {
+                    console.error('[LikeService] Lỗi cộng phút Goal:', e.message);
+                }
             } else if (latestLikes < currentLikes) {
                 // Nếu số like trên YT ít hơn (ví dụ bị trừ like hoặc reset), đồng bộ cập nhật lại nhẹ nhàng
-                config.current = latestLikes;
-                saveLikeConfig(config);
+                latestConfig.current = latestLikes;
+                saveLikeConfig(latestConfig);
                 io.emit('update_like', {
-                    current: config.current,
-                    target: config.target,
+                    current: latestConfig.current,
+                    target: latestConfig.target,
                     delta: 0,
-                    title: config.title,
-                    opacity: config.opacity
+                    title: latestConfig.title,
+                    opacity: latestConfig.opacity
                 });
             }
         }
     };
 
     const scheduleNext = () => {
+        if (!pollerRunning) return;
         const config = getLikeConfig();
         const intervalSec = Math.max(10, Number(config.poll_interval_seconds) || 15);
-        setTimeout(async () => {
+        pollerTimer = setTimeout(async () => {
+            pollerTimer = null;
+            if (!pollerRunning) return;
             try {
                 await checkLikes();
             } catch (e) {
                 console.error('[LikeService] Lỗi không mong muốn khi quét like:', e.message);
             } finally {
-                scheduleNext();
+                if (pollerRunning) scheduleNext();
             }
         }, intervalSec * 1000);
     };
 
-    // Kiểm tra lần đầu ngay sau khi bật server 3s, sau đó lặp theo poll_interval_seconds
-    setTimeout(async () => {
+    // Kiểm tra lần đầu ngay sau khi bật 3s, sau đó lặp theo poll_interval_seconds
+    pollerTimer = setTimeout(async () => {
+        pollerTimer = null;
+        if (!pollerRunning) return;
         try {
             await checkLikes();
         } catch (e) {
             console.error('[LikeService] Lỗi không mong muốn khi quét like lần đầu:', e.message);
         } finally {
-            scheduleNext();
+            if (pollerRunning) scheduleNext();
         }
     }, 3000);
 }
@@ -196,5 +235,7 @@ module.exports = {
     getLikeConfig,
     saveLikeConfig,
     fetchYouTubeLikes,
-    startLikePoller
+    startLikePoller,
+    stopLikePoller,
+    isLikePollerRunning
 };

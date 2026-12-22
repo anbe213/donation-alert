@@ -6,3 +6,10 @@ node_modules/
 *.sqlite3
 public/alert/assets/*.wav
 payloads.log
+
+# Runtime widget configs (giữ dữ liệu từng máy, chỉ commit file *.example.json)
+public/alert/config.json
+public/goal/goal.json
+public/like/like.json
+public/countdown/countdown.json
+public/decor/decor.json

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const db = require('../db/database');
+const streamGoalService = require('../services/streamGoalService');
 
 // Hàng đợi xử lý tuần tự cho các tác vụ nền (AI parsing, VieNeu-TTS, cập nhật goal/countdown)
 // giúp tránh xung đột ghi file JSON và tránh chạy nhiều tiến trình Python TTS cùng lúc
@@ -70,7 +71,7 @@ const runPythonTts = (text, outputFilePath, voice, timeoutMs = 25000) => {
             if (!finished) {
                 timedOut = true;
                 try {
-                    child.kill('SIGTERM');
+                    child.kill();
                 } catch (e) {}
             }
         }, timeoutMs);
@@ -116,6 +117,35 @@ const verifyWebhookSignature = (secret, timestamp, rawBody, signature) => {
     if (expectedBuf.length !== actualBuf.length) return false;
 
     return crypto.timingSafeEqual(expectedBuf, actualBuf);
+};
+
+// Trích xuất JSON an toàn từ phản hồi LLM (xử lý thẻ <think>...</think> của Qwen3 và text thừa)
+const parseAiJsonResponse = (rawText) => {
+    if (!rawText || typeof rawText !== 'string') {
+        throw new Error('Phản hồi AI rỗng');
+    }
+
+    // 1. Loại bỏ block suy luận <think>...</think> (cả trường hợp chưa kịp đóng thẻ)
+    let cleaned = rawText
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<think>[\s\S]*$/gi, '')
+        .replace(/```json/gi, '')
+        .replace(/```/g, '')
+        .trim();
+
+    // 2. Thử parse trực tiếp trước
+    try {
+        return JSON.parse(cleaned);
+    } catch (_) {
+        // 3. Trích xuất khối JSON {...} đầu tiên hợp lệ nếu AI kèm lời dẫn/giải thích
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+            const candidate = cleaned.slice(firstBrace, lastBrace + 1);
+            return JSON.parse(candidate);
+        }
+        throw new Error(`Không tìm thấy JSON hợp lệ trong phản hồi AI: "${cleaned.slice(0, 160)}"`);
+    }
 };
 
 // Hàm xử lý nền sau khi đã phản hồi HTTP 200 cho APIBank
@@ -178,52 +208,63 @@ const processDonationInBackground = async (tx, currentEventId, io, alertConfig) 
         if (!desc) return { message: 'Không có lời nhắn', senderName: 'Người xem ẩn danh' };
 
         if (enableAiParsing && groqApiKey && groqApiKey !== "YOUR_GROQ_API_KEY_HERE") {
-            try {
-                const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-                console.log(`[AI Parsing] Đang gửi yêu cầu lên Groq API (${groqModel})...`);
-                const prompt = `Bạn là một trợ lý ảo chuyên trích xuất dữ liệu giao dịch ngân hàng.
+            const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
+            const prompt = `Bạn là một trợ lý ảo chuyên trích xuất dữ liệu giao dịch ngân hàng.
 Nhiệm vụ của bạn: Đọc chuỗi 'description' từ ngân hàng, trích xuất 'Tên người gửi' và 'Nội dung chuyển khoản'.
 Bạn phải khôi phục dấu tiếng Việt cho tên và nội dung sao cho hợp lý nhất theo ngữ cảnh. Loại bỏ tất cả các mã giao dịch, số điện thoại, chữ rác của hệ thống (như 'NHAN TU', 'TRACE', 'ND', 'qua MoMo', 'FT...'). Lưu ý, phía sau 'ND' thường ngay lập tức sẽ là nội dung chuyển khoản, tuy nhiên nội dung chuyển khoản sẽ không kéo dài đến hết chuỗi mà sẽ dừng lại ở giữa rồi ngay sau đó sẽ tiếp tục là chữ rác của hệ thống. Nếu nội dung chỉ chứa tên người gửi và mã rác, hãy để nội dung là rỗng.
 CHỈ trả về định dạng JSON duy nhất, không giải thích gì thêm:
 { "sender_name": "Tên Đã Có Dấu", "message": "Nội dung đã có dấu" }
 
-Description: "${desc}"`;
+Description: ${JSON.stringify(String(desc))}`;
 
-                const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        model: groqModel,
-                        messages: [{ role: 'user', content: prompt }],
-                        temperature: 0.1
-                    })
-                });
-                
-                if (!response.ok) {
-                    throw new Error(`Groq API error! status: ${response.status}`);
+            const maxAttempts = 2;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    console.log(`[AI Parsing] Đang gửi yêu cầu lên Groq API (${groqModel}, lần ${attempt}/${maxAttempts})...`);
+
+                    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${groqApiKey}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            model: groqModel,
+                            messages: [{ role: 'user', content: prompt }],
+                            temperature: 0.1
+                        }),
+                        signal: AbortSignal.timeout(10000)
+                    });
+
+                    if (!response.ok) {
+                        const errBody = await response.text().catch(() => '');
+                        throw new Error(`Groq API error! status: ${response.status}${errBody ? ` - ${errBody.slice(0, 200)}` : ''}`);
+                    }
+
+                    const responseData = await response.json();
+                    const rawContent = responseData?.choices?.[0]?.message?.content;
+                    const aiResult = parseAiJsonResponse(rawContent);
+                    console.log("[AI Parsing] Thành công:", aiResult);
+
+                    // Xử lý logic nếu AI trả rỗng thì dùng fallback text mặc định
+                    const finalName = typeof aiResult.sender_name === 'string' && aiResult.sender_name.trim() !== ""
+                        ? aiResult.sender_name.trim()
+                        : 'Người xem ẩn danh';
+                    const finalMsg = typeof aiResult.message === 'string' && aiResult.message.trim() !== ""
+                        ? aiResult.message.trim()
+                        : 'Không có lời nhắn';
+
+                    return { senderName: finalName, message: finalMsg };
+                } catch (e) {
+                    console.error(`[AI Parsing] Lỗi lần ${attempt}/${maxAttempts}:`, e.message);
+                    if (attempt < maxAttempts) {
+                        await new Promise((resolve) => setTimeout(resolve, 800));
+                    }
                 }
-                
-                const responseData = await response.json();
-                let rawContent = responseData.choices[0].message.content;
-                // Dọn dẹp markdown code block nếu AI tự bọc vào
-                rawContent = rawContent.replace(/```json/gi, '').replace(/```/g, '').trim();
-                
-                const aiResult = JSON.parse(rawContent);
-                console.log("[AI Parsing] Thành công:", aiResult);
-                
-                // Xử lý logic nếu AI trả rỗng thì dùng fallback text mặc định
-                let finalName = aiResult.sender_name && aiResult.sender_name.trim() !== "" ? aiResult.sender_name : 'Người xem ẩn danh';
-                let finalMsg = aiResult.message && aiResult.message.trim() !== "" ? aiResult.message : 'Không có lời nhắn';
-                
-                return { senderName: finalName, message: finalMsg };
-                
-            } catch (e) {
-                console.error("[AI Parsing] Lỗi khi gọi Groq API, tự động Fallback về Regex truyền thống:", e.message);
-                return extractMessageAndSenderFallback(desc);
             }
+
+            console.warn("[AI Parsing] Hết lượt thử Groq API, tự động Fallback về Regex truyền thống.");
+            return extractMessageAndSenderFallback(desc);
         } else {
             return extractMessageAndSenderFallback(desc);
         }
@@ -250,15 +291,15 @@ Description: "${desc}"`;
     // 1. Mẫu câu ngắn gọn: Cắt bỏ phần "với lời nhắn {message}" ở đằng sau
     const textWithoutMsg = ttsViTemplate
         .replace(/\s*(với\s*lời\s*nhắn|với\s*nội\s*dung)?\s*\{message\}/gi, '')
-        .replace('{name}', nameStr)
-        .replace('{amount}', amountStrVi)
+        .replace('{name}', () => nameStr)
+        .replace('{amount}', () => amountStrVi)
         .trim();
 
     // 2. Mẫu câu đầy đủ có kèm lời nhắn
     const textWithMsg = ttsViTemplate
-        .replace('{name}', nameStr)
-        .replace('{amount}', amountStrVi)
-        .replace('{message}', msgStr);
+        .replace('{name}', () => nameStr)
+        .replace('{amount}', () => amountStrVi)
+        .replace('{message}', () => msgStr);
 
     const hasValidMessage = Boolean(msgStr && msgStr !== 'Không có lời nhắn' && msgStr.trim() !== '');
     const primaryText = hasValidMessage ? textWithMsg : textWithoutMsg;
@@ -303,6 +344,9 @@ Description: "${desc}"`;
             // Nếu sinh giọng có kèm lời nhắn bị lỗi (do ký tự lạ, lỗi suy luận mô hình...),
             // tự động chuyển sang đọc mẫu câu chuẩn bỏ lời nhắn
             if ((pyResult.status !== 0 || !fs.existsSync(outputFilePath)) && hasValidMessage) {
+                try {
+                    if (fs.existsSync(outputFilePath)) fs.unlinkSync(outputFilePath);
+                } catch (_) {}
                 const safeFallbackText = textWithoutMsg.replace(/["\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
                 console.warn(`[VieNeu-TTS] Lỗi khi sinh giọng có lời nhắn. Tự động thử lại bằng VieNeu với mẫu câu bỏ lời nhắn: "${safeFallbackText}"`);
 
@@ -327,16 +371,9 @@ Description: "${desc}"`;
         io.emit('new_donation', donationInfo);
         console.log(`[Webhook] => NHẬN DONATE THÀNH CÔNG: ${donationInfo.amount}đ`);
 
-        // --- Cập nhật Donation Goal ---
+        // --- Cập nhật Donation Goal / Stream Time Subathon ---
         try {
-            const goalPath = path.join(__dirname, '../public/goal/goal.json');
-            if (fs.existsSync(goalPath)) {
-                let goalData = JSON.parse(fs.readFileSync(goalPath, 'utf8'));
-                goalData.current += donationInfo.amount;
-                fs.writeFileSync(goalPath, JSON.stringify(goalData, null, 2), 'utf8');
-                // Báo cho giao diện Goal cập nhật
-                io.emit('update_goal', goalData);
-            }
+            streamGoalService.applyDonation(donationInfo.amount, io);
         } catch (err) {
             console.error('[Webhook] Lỗi cập nhật goal.json:', err.message);
         }
@@ -411,9 +448,10 @@ const handleWebhook = async (req, res) => {
         }
         
         const currentTime = Math.floor(Date.now() / 1000);
-        if (Math.abs(currentTime - parseInt(timestamp, 10)) > 300) {
-            console.log(`[Webhook] Từ chối request vì timestamp quá hạn.`);
-            return res.status(400).send('Timestamp expired');
+        const parsedTimestamp = Number(timestamp);
+        if (!Number.isFinite(parsedTimestamp) || Math.abs(currentTime - parsedTimestamp) > 300) {
+            console.log(`[Webhook] Từ chối request vì timestamp không hợp lệ hoặc quá hạn.`);
+            return res.status(400).send('Invalid or expired timestamp');
         }
 
         // 3. Xác minh Chữ ký (Signature)
@@ -432,7 +470,13 @@ const handleWebhook = async (req, res) => {
         }
 
         // 4. Parse JSON & đọc config
-        const data = JSON.parse(rawBody);
+        let data;
+        try {
+            data = JSON.parse(rawBody);
+        } catch (parseErr) {
+            console.log(`[Webhook] Từ chối request vì JSON không hợp lệ:`, parseErr.message);
+            return res.status(400).send('Invalid JSON');
+        }
         const alertConfig = loadAlertConfig();
 
         // In ra toàn bộ dữ liệu để "bắt bệnh" nếu showLog được bật
@@ -450,21 +494,18 @@ const handleWebhook = async (req, res) => {
             }
         }
         
-        // 5. Chống trùng lặp (Idempotency) bằng event_id
+        // 5. Chống trùng lặp (Idempotency) atomic bằng event_id
         const currentEventId = eventId || data.event_id;
         if (!currentEventId) {
              console.log(`[Webhook] Từ chối request vì thiếu event_id.`);
              return res.status(400).send('Missing event_id');
         }
 
-        const isProcessed = await db.hasEventBeenProcessed(currentEventId);
-        if (isProcessed) {
+        const isNewEvent = await db.tryMarkEventAsProcessed(currentEventId);
+        if (!isNewEvent) {
             console.log(`[Webhook] Event ID ${currentEventId} đã được xử lý trước đó. Bỏ qua.`);
             return res.status(200).send('Already processed');
         }
-
-        // 6. Đánh dấu đã xử lý
-        await db.markEventAsProcessed(currentEventId);
         
         // Lấy đúng dữ liệu giao dịch từ cấu trúc của APIBank (data.data.transaction)
         const tx = (data.data && data.data.transaction) ? data.data.transaction : data;
@@ -474,6 +515,19 @@ const handleWebhook = async (req, res) => {
         if (rawDescTest.includes('test webhook') || rawDescTest.includes('giao dịch thử nghiệm') || rawDescTest === 'test' || (tx.amount === 50000 && rawDescTest.includes('test'))) {
             console.log(`[Webhook] => Đã bỏ qua giao dịch TEST từ hệ thống APIBank (Không cộng vào Goal).`);
             return res.status(200).send('Success (Test Ignored)');
+        }
+
+        // 6. Lưu bản ghi sơ bộ vào SQLite trước khi trả HTTP 200 để tránh mất dữ liệu nếu server crash lúc chạy AI/TTS
+        const rawAmount = parseInt(tx.amount, 10) || parseInt(tx.signed_amount, 10) || 0;
+        if (rawAmount > 0) {
+            await db.saveDonation({
+                event_id: currentEventId,
+                bank_code: tx.bank_code || 'APIBANK',
+                account_no: 'Người xem ẩn danh',
+                amount: rawAmount,
+                description: tx.description || tx.content || 'Không có lời nhắn',
+                transaction_date: tx.happened_at || new Date().toISOString()
+            });
         }
 
         // 7. Trả HTTP 200 OK ngay lập tức cho APIBank trước khi chạy AI / TTS

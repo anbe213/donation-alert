@@ -1,9 +1,9 @@
 {
   "title": "🔴 SUBATHON",
-  "start": "15:57:10",
-  "end": "16:59:56",
+  "start": "00:00:00",
+  "end": "04:00:00",
   "limit": "18:00:00",
   "incrementPerHundred": 60,
   "enemySize": 2,
-  "real_start_time": "2026-09-25T18:48:26.163Z"
+  "real_start_time": ""
 }

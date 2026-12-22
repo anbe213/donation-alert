@@ -62,14 +62,35 @@ const markEventAsProcessed = (eventId) => {
 };
 
 /**
- * Lưu thông tin giao dịch donate
+ * Thử đánh dấu event_id là đã xử lý một cách atomic (chống race condition)
+ * @param {string} eventId
+ * @returns {Promise<boolean>} true nếu đánh dấu mới thành công, false nếu event_id đã tồn tại
+ */
+const tryMarkEventAsProcessed = (eventId) => {
+    return new Promise((resolve, reject) => {
+        db.run('INSERT OR IGNORE INTO webhook_events (event_id) VALUES (?)', [eventId], function(err) {
+            if (err) return reject(err);
+            resolve(this.changes > 0);
+        });
+    });
+};
+
+/**
+ * Lưu hoặc cập nhật thông tin giao dịch donate (an toàn khi gọi 2 pha: lưu thô -> cập nhật sau AI parsing)
  * @param {Object} data 
  */
 const saveDonation = (data) => {
     return new Promise((resolve, reject) => {
         const { event_id, bank_code, account_no, amount, description, transaction_date } = data;
         db.run(
-            'INSERT INTO donations (event_id, bank_code, account_no, amount, description, transaction_date) VALUES (?, ?, ?, ?, ?, ?)',
+            `INSERT INTO donations (event_id, bank_code, account_no, amount, description, transaction_date)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(event_id) DO UPDATE SET
+                bank_code = excluded.bank_code,
+                account_no = excluded.account_no,
+                amount = excluded.amount,
+                description = excluded.description,
+                transaction_date = excluded.transaction_date`,
             [event_id, bank_code, account_no, amount, description, transaction_date],
             function(err) {
                 if (err) return reject(err);
@@ -82,5 +103,6 @@ const saveDonation = (data) => {
 module.exports = {
     hasEventBeenProcessed,
     markEventAsProcessed,
+    tryMarkEventAsProcessed,
     saveDonation
 };
