@@ -332,10 +332,22 @@ const generateDonationTts = async (donationInfo, alertConfig) => {
 // Kiểm tra và trả về đường dẫn âm thanh báo donate nếu tồn tại
 const resolveAlertSoundUrl = (alertConfig) => {
     if (!alertConfig.enableAlertSound) return null;
-    const rel = String(alertConfig.alertSoundFile || 'assets/donate_sound.wav').trim();
+    let rel = String(alertConfig.alertSoundFile || 'assets/donate_sound.wav').trim().replace(/^\/+/, '');
     if (!rel) return null;
-    const fullPath = path.join(__dirname, '../public/alert', rel);
-    return fs.existsSync(fullPath) ? rel : null;
+    let fullPath = path.join(__dirname, '../public/alert', rel);
+    if (!fs.existsSync(fullPath) && !rel.startsWith('assets/')) {
+        const altRel = `assets/${rel}`;
+        const altFull = path.join(__dirname, '../public/alert', altRel);
+        if (fs.existsSync(altFull)) {
+            rel = altRel;
+            fullPath = altFull;
+        }
+    }
+    if (!fs.existsSync(fullPath)) {
+        console.warn(`[Alert Sound] ⚠️ Không tìm thấy file âm thanh báo donate tại: ${fullPath}`);
+        return null;
+    }
+    return rel;
 };
 
 // Hàm xử lý nền sau khi đã phản hồi HTTP 200 cho APIBank

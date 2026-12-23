@@ -89,8 +89,14 @@ function scheduleShutdown(delayMs = 2500) {
 // API quản trị cho giao diện Control Panel (chỉ cho phép localhost)
 app.use('/api/admin', createAdminRouter(io, { scheduleShutdown, cancelScheduledShutdown }));
 
-// Phục vụ file tĩnh cho Frontend & OBS Widgets
-app.use(express.static(path.join(__dirname, 'public')));
+// Phục vụ file tĩnh cho Frontend & OBS Widgets (tắt cache với html/js/css để OBS luôn nhận bản mới sau git pull)
+app.use(express.static(path.join(__dirname, 'public'), {
+    setHeaders: (res, filePath) => {
+        if (/\.(html|js|css)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        }
+    }
+}));
 
 // Định tuyến API Webhook (chỉ nhận khi hệ thống đang ở trạng thái Start)
 app.post('/api/apibank/webhook', (req, res) => {

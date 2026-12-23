@@ -11,6 +11,8 @@
     "max_hours": 0,
     "like_minutes": 1,
     "sub_minutes": 5,
+    "donate_minutes": 1,
+    "donate_per_vnd": 5000,
     "youtube_channel": "",
     "sub_poll_interval_seconds": 30,
     "initial_subs": 0,
@@ -21,21 +23,18 @@
     "total_donated": 0,
     "guide_interval_seconds": 45,
     "guide_duration_seconds": 10,
-    "donate_tiers": [
+    "rate_milestones": [
       {
         "from_hours": 0,
-        "minutes": 5,
-        "per_vnd": 20000
+        "reduce_percent": 0
       },
       {
         "from_hours": 12,
-        "minutes": 5,
-        "per_vnd": 50000
+        "reduce_percent": 20
       },
       {
         "from_hours": 16,
-        "minutes": 5,
-        "per_vnd": 100000
+        "reduce_percent": 40
       }
     ]
   }

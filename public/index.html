@@ -365,21 +365,31 @@
                         </div>
 
                         <div class="card">
-                            <div class="card-header"><h2>👍 Nhiệm vụ Like (A) &amp; Sub YouTube (B)</h2></div>
+                            <div class="card-header"><h2>🎯 Tỷ lệ quy đổi gốc (100% — trước khi giảm mốc)</h2></div>
                             <div class="form-row-2">
                                 <div class="field">
-                                    <label><strong>A</strong> — Phút cộng mỗi 1 Like</label>
+                                    <label><strong>A</strong> — Phút / 1 Like</label>
                                     <input type="number" id="sub-like-minutes" min="0" step="0.5" value="1">
                                 </div>
                                 <div class="field">
-                                    <label><strong>B</strong> — Phút cộng mỗi 1 Sub</label>
+                                    <label><strong>B</strong> — Phút / 1 Sub</label>
                                     <input type="number" id="sub-sub-minutes" min="0" step="0.5" value="5">
+                                </div>
+                            </div>
+                            <div class="form-row-2">
+                                <div class="field">
+                                    <label><strong>C</strong> — Phút / mốc Donate gốc</label>
+                                    <input type="number" id="sub-donate-minutes" min="0" step="0.5" value="1">
+                                </div>
+                                <div class="field">
+                                    <label><strong>D</strong> — Mỗi D đồng (VNĐ)</label>
+                                    <input type="number" id="sub-donate-per-vnd" min="1000" step="1000" value="5000">
                                 </div>
                             </div>
                             <div class="field">
                                 <label>Kênh YouTube (Link, <code>@handle</code> hoặc Channel ID <code>UC...</code>)</label>
                                 <div class="secret-input">
-                                    <input type="text" id="sub-yt-channel" placeholder="VD: @tenkenhcuaban hoặc UCxxxxxxxx">
+                                    <input type="text" id="sub-yt-channel" placeholder="VD: @TieulinhHOTA hoặc UCxxxxxxxx">
                                     <button type="button" class="btn btn-sm btn-secondary" id="btn-sync-subs" style="white-space: nowrap;">📌 Chốt Sub gốc</button>
                                 </div>
                             </div>
@@ -404,7 +414,7 @@
                         <div class="card-header">
                             <div>
                                 <h2>👑 Top 1 Tương tác (YouTube Live Chat)</h2>
-                                <p class="muted" style="margin-top: 2px;">Tự động lấy ảnh đại diện &amp; tên người chat nhiều nhất từ <code>youtube_video_id</code> ở tab Like Goal (không tốn quota API).</p>
+                                <p class="muted" style="margin-top: 2px;">Tự động lấy ảnh đại diện &amp; tên người mang huy hiệu 👑 #1 từ <code>youtube_video_id</code> ở tab Like Goal.</p>
                             </div>
                             <div class="btn-group">
                                 <button type="button" class="btn btn-sm btn-secondary" id="btn-top1-test">🧪 Test Top 1</button>
@@ -417,8 +427,8 @@
                     <div class="card">
                         <div class="card-header">
                             <div>
-                                <h2>💸 Mốc Donate: Cộng C phút với mỗi D đồng (tự đổi khi vượt mốc giờ)</h2>
-                                <p class="muted" style="margin-top: 2px;">Khi tổng giờ stream vượt qua mốc giờ mới, hệ thống tự động chuyển sang tỷ giá C / D tương ứng (tự chia phần tiền nếu 1 donate vượt qua ranh giới 2 mốc).</p>
+                                <h2>📉 Mốc giảm % quy đổi chung (Áp dụng cho cả Like, Sub &amp; Donate)</h2>
+                                <p class="muted" style="margin-top: 2px;">VD: Vượt mốc 12 giờ giảm 20% → 1 Like còn 48s, 1 Sub còn 4p, 1 phút Donate từ 5.000đ tăng thành 6.250đ.</p>
                             </div>
                             <button type="button" class="btn btn-sm btn-secondary" id="btn-add-donate-tier">➕ Thêm mốc</button>
                         </div>

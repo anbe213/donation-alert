@@ -11,6 +11,8 @@ const DEFAULT_SUBATHON = {
     max_hours: 0,
     like_minutes: 1,
     sub_minutes: 5,
+    donate_minutes: 1,
+    donate_per_vnd: 5000,
     youtube_channel: '',
     sub_poll_interval_seconds: 30,
     initial_subs: 0,
@@ -21,10 +23,10 @@ const DEFAULT_SUBATHON = {
     total_donated: 0,
     guide_interval_seconds: 45,
     guide_duration_seconds: 10,
-    donate_tiers: [
-        { from_hours: 0, minutes: 5, per_vnd: 20000 },
-        { from_hours: 12, minutes: 5, per_vnd: 50000 },
-        { from_hours: 16, minutes: 5, per_vnd: 100000 }
+    rate_milestones: [
+        { from_hours: 0, reduce_percent: 0 },
+        { from_hours: 12, reduce_percent: 20 },
+        { from_hours: 16, reduce_percent: 40 }
     ]
 };
 
@@ -33,15 +35,23 @@ let subPollerRunning = false;
 
 function normalizeSubathon(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
-    const tiers = Array.isArray(src.donate_tiers) && src.donate_tiers.length > 0
-        ? src.donate_tiers
-            .map((t) => ({
-                from_hours: Math.max(0, Number(t.from_hours) || 0),
-                minutes: Math.max(0, Number(t.minutes) || 0),
-                per_vnd: Math.max(1, Number(t.per_vnd) || 10000)
+
+    // Tương thích ngược nếu file goal.json cũ đang dùng donate_tiers
+    let donateMinutes = src.donate_minutes !== undefined ? Number(src.donate_minutes) : DEFAULT_SUBATHON.donate_minutes;
+    let donatePerVnd = src.donate_per_vnd !== undefined ? Number(src.donate_per_vnd) : DEFAULT_SUBATHON.donate_per_vnd;
+    if (src.donate_minutes === undefined && Array.isArray(src.donate_tiers) && src.donate_tiers.length > 0) {
+        donateMinutes = Number(src.donate_tiers[0].minutes) || DEFAULT_SUBATHON.donate_minutes;
+        donatePerVnd = Number(src.donate_tiers[0].per_vnd) || DEFAULT_SUBATHON.donate_per_vnd;
+    }
+
+    const milestones = Array.isArray(src.rate_milestones) && src.rate_milestones.length > 0
+        ? src.rate_milestones
+            .map((m) => ({
+                from_hours: Math.max(0, Number(m.from_hours) || 0),
+                reduce_percent: Math.min(99, Math.max(0, Number(m.reduce_percent) || 0))
             }))
             .sort((a, b) => a.from_hours - b.from_hours)
-        : DEFAULT_SUBATHON.donate_tiers.map((t) => ({ ...t }));
+        : DEFAULT_SUBATHON.rate_milestones.map((m) => ({ ...m }));
 
     return {
         title: typeof src.title === 'string' && src.title.trim() !== '' ? src.title : DEFAULT_SUBATHON.title,
@@ -51,6 +61,8 @@ function normalizeSubathon(raw) {
         max_hours: Math.max(0, Number(src.max_hours) || 0),
         like_minutes: Math.max(0, Number(src.like_minutes) || 0),
         sub_minutes: Math.max(0, Number(src.sub_minutes) || 0),
+        donate_minutes: Math.max(0, donateMinutes || 0),
+        donate_per_vnd: Math.max(1, donatePerVnd || 5000),
         youtube_channel: typeof src.youtube_channel === 'string' ? src.youtube_channel.trim() : '',
         sub_poll_interval_seconds: Math.max(15, Number(src.sub_poll_interval_seconds) || 30),
         initial_subs: Math.max(0, Math.floor(Number(src.initial_subs) || 0)),
@@ -63,7 +75,7 @@ function normalizeSubathon(raw) {
             ? Math.max(0, Math.floor(Number(src.guide_interval_seconds) || 0))
             : DEFAULT_SUBATHON.guide_interval_seconds,
         guide_duration_seconds: Math.max(3, Math.floor(Number(src.guide_duration_seconds) || DEFAULT_SUBATHON.guide_duration_seconds)),
-        donate_tiers: tiers
+        rate_milestones: milestones
     };
 }
 
@@ -129,41 +141,47 @@ function getTotalTargetMinutes(subathon) {
     return raw;
 }
 
-// Tìm mốc Donate (C phút / mỗi D đồng) đang áp dụng tại thời điểm totalMinutes
-function getActiveDonateTier(tiers, totalMinutes) {
-    const sorted = [...tiers].sort((a, b) => a.from_hours - b.from_hours);
+// Tìm mốc giảm % chung đang áp dụng tại thời điểm totalMinutes
+function getActiveMilestone(milestones, totalMinutes) {
+    const sorted = [...(milestones || [])].sort((a, b) => a.from_hours - b.from_hours);
     const totalHours = totalMinutes / 60;
-    let active = sorted[0] || { from_hours: 0, minutes: 5, per_vnd: 20000 };
-    for (const tier of sorted) {
-        if (totalHours >= tier.from_hours) {
-            active = tier;
+    let active = sorted[0] || { from_hours: 0, reduce_percent: 0 };
+    for (const m of sorted) {
+        if (totalHours >= m.from_hours) {
+            active = m;
         } else {
             break;
         }
     }
-    return active;
+    const factor = Math.max(0.01, (100 - (Number(active.reduce_percent) || 0)) / 100);
+    return {
+        from_hours: active.from_hours,
+        reduce_percent: active.reduce_percent,
+        factor: Math.round(factor * 10000) / 10000
+    };
 }
 
-// Tính số phút cộng thêm cho 1 khoản donate, tự động tách phần tiền khi vượt mốc giờ sang tỷ giá mới
-function calculateDonateBonusMinutes(amountVnd, currentTotalMinutes, tiers, maxHours = 0) {
-    if (!amountVnd || amountVnd <= 0) return 0;
-    const sorted = [...(tiers || [])]
-        .map((t) => ({
-            from_hours: Math.max(0, Number(t.from_hours) || 0),
-            minutes: Math.max(0, Number(t.minutes) || 0),
-            per_vnd: Math.max(1, Number(t.per_vnd) || 10000)
+// Tính số phút thực tế cộng thêm cho bất kỳ nguồn nào (Like / Sub / Donate) theo mốc % giảm chung,
+// tự động tách phần dư nếu lần cộng vượt qua ranh giới giữa 2 mốc giờ
+function calculateScaledBonusMinutes(baseMinutesValue, currentTotalMinutes, milestones, maxHours = 0) {
+    if (!baseMinutesValue || baseMinutesValue <= 0) return 0;
+    const sorted = [...(milestones || [])]
+        .map((m) => ({
+            from_hours: Math.max(0, Number(m.from_hours) || 0),
+            reduce_percent: Math.min(99, Math.max(0, Number(m.reduce_percent) || 0))
         }))
         .sort((a, b) => a.from_hours - b.from_hours);
 
-    if (sorted.length === 0) return 0;
+    if (sorted.length === 0) {
+        sorted.push({ from_hours: 0, reduce_percent: 0 });
+    }
 
-    let remainingVnd = amountVnd;
+    let remainingBase = baseMinutesValue;
     let cursorMinutes = currentTotalMinutes;
     let addedMinutes = 0;
     const maxMinutes = maxHours > 0 ? maxHours * 60 : Infinity;
 
-    for (let guard = 0; guard < 20 && remainingVnd > 0.01 && cursorMinutes < maxMinutes; guard++) {
-        // Xác định mốc hiện tại và mốc kế tiếp
+    for (let guard = 0; guard < 20 && remainingBase > 0.0001 && cursorMinutes < maxMinutes; guard++) {
         let activeIdx = 0;
         for (let i = 0; i < sorted.length; i++) {
             if (cursorMinutes / 60 >= sorted[i].from_hours) {
@@ -174,23 +192,22 @@ function calculateDonateBonusMinutes(amountVnd, currentTotalMinutes, tiers, maxH
         }
 
         const tier = sorted[activeIdx];
-        if (tier.minutes <= 0) break;
+        const factor = Math.max(0.01, (100 - tier.reduce_percent) / 100);
 
         const nextTier = sorted[activeIdx + 1];
         const nextBoundaryMinutes = nextTier ? Math.min(nextTier.from_hours * 60, maxMinutes) : maxMinutes;
         const minutesAvailableInTier = nextBoundaryMinutes - cursorMinutes;
-        const fullMinutesAtThisRate = (remainingVnd / tier.per_vnd) * tier.minutes;
+        const fullMinutesAtThisRate = remainingBase * factor;
 
         if (!Number.isFinite(minutesAvailableInTier) || fullMinutesAtThisRate <= minutesAvailableInTier) {
             addedMinutes += fullMinutesAtThisRate;
             cursorMinutes += fullMinutesAtThisRate;
-            remainingVnd = 0;
+            remainingBase = 0;
         } else {
-            // Dùng một phần tiền để chạm đúng mốc tiếp theo, phần dư tính ở mốc mới
-            const vndNeeded = (minutesAvailableInTier / tier.minutes) * tier.per_vnd;
+            const baseNeeded = minutesAvailableInTier / factor;
             addedMinutes += minutesAvailableInTier;
             cursorMinutes += minutesAvailableInTier;
-            remainingVnd = Math.max(0, remainingVnd - vndNeeded);
+            remainingBase = Math.max(0, remainingBase - baseNeeded);
         }
     }
 
@@ -201,14 +218,26 @@ function calculateDonateBonusMinutes(amountVnd, currentTotalMinutes, tiers, maxH
 function buildGoalPayload(config, lastEvent = null) {
     const sub = config.subathon;
     const totalMinutes = getTotalTargetMinutes(sub);
-    const activeTier = getActiveDonateTier(sub.donate_tiers, totalMinutes);
+    const activeMilestone = getActiveMilestone(sub.rate_milestones, totalMinutes);
+    const factor = activeMilestone.factor;
+
+    const effectiveLikeMinutes = Math.round(sub.like_minutes * factor * 1000) / 1000;
+    const effectiveSubMinutes = Math.round(sub.sub_minutes * factor * 1000) / 1000;
+    const effectiveVndPerBaseDonate = Math.round(sub.donate_per_vnd / factor);
+
     return {
         ...config,
         subathon: {
             ...sub,
             total_target_minutes: Math.round(totalMinutes * 100) / 100,
             total_target_seconds: Math.round(totalMinutes * 60),
-            active_tier: activeTier
+            active_milestone: activeMilestone,
+            effective_rates: {
+                like_minutes: effectiveLikeMinutes,
+                sub_minutes: effectiveSubMinutes,
+                donate_minutes: sub.donate_minutes,
+                donate_per_vnd: effectiveVndPerBaseDonate
+            }
         },
         last_bonus_event: lastEvent
     };
@@ -222,22 +251,37 @@ function emitGoal(io, config, lastEvent = null) {
     return payload;
 }
 
-// Cộng thưởng từ Like (chỉ áp dụng khi mode === 'subathon')
+// Format nhãn ngắn khi cộng phút/giây (vd +48s, +4p)
+function formatShortAddedLabel(addMin, icon) {
+    if (addMin > 0 && addMin < 1) {
+        return `+${Math.round(addMin * 60)}s ${icon}`;
+    }
+    return `+${addMin}p ${icon}`;
+}
+
+// Cộng thưởng từ Like (chỉ áp dụng khi mode === 'subathon', tự áp dụng mốc giảm % chung)
 function applyLikeBonus(deltaLikes, io) {
     if (!deltaLikes || deltaLikes <= 0) return null;
     const config = getGoalConfig();
     if (config.mode !== 'subathon') return null;
 
-    const addMin = Math.round(deltaLikes * config.subathon.like_minutes * 100) / 100;
+    const beforeMinutes = getTotalTargetMinutes(config.subathon);
+    const baseMin = deltaLikes * config.subathon.like_minutes;
+    const addMin = calculateScaledBonusMinutes(
+        baseMin,
+        beforeMinutes,
+        config.subathon.rate_milestones,
+        config.subathon.max_hours
+    );
     if (addMin <= 0) return null;
 
     config.subathon.bonus_like_minutes = Math.round((config.subathon.bonus_like_minutes + addMin) * 100) / 100;
     const saved = saveGoalConfig(config);
     console.log(`[StreamGoal] 👍 +${deltaLikes} Like => +${addMin} phút! (Tổng mục tiêu: ${(getTotalTargetMinutes(saved.subathon) / 60).toFixed(2)} giờ)`);
-    return emitGoal(io, saved, { source: 'like', delta: deltaLikes, added_minutes: addMin, label: `+${addMin}p 👍` });
+    return emitGoal(io, saved, { source: 'like', delta: deltaLikes, added_minutes: addMin, label: formatShortAddedLabel(addMin, '👍') });
 }
 
-// Cộng thưởng từ Sub YouTube (chỉ áp dụng khi mode === 'subathon')
+// Cộng thưởng từ Sub YouTube (chỉ áp dụng khi mode === 'subathon', tự áp dụng mốc giảm % chung)
 function applySubBonus(deltaSubs, io, latestSubCount = null) {
     if (!deltaSubs || deltaSubs <= 0) return null;
     const config = getGoalConfig();
@@ -249,34 +293,42 @@ function applySubBonus(deltaSubs, io, latestSubCount = null) {
         config.subathon.current_subs = (config.subathon.current_subs || 0) + deltaSubs;
     }
 
-    const addMin = Math.round(deltaSubs * config.subathon.sub_minutes * 100) / 100;
+    const beforeMinutes = getTotalTargetMinutes(config.subathon);
+    const baseMin = deltaSubs * config.subathon.sub_minutes;
+    const addMin = calculateScaledBonusMinutes(
+        baseMin,
+        beforeMinutes,
+        config.subathon.rate_milestones,
+        config.subathon.max_hours
+    );
     if (addMin > 0) {
         config.subathon.bonus_sub_minutes = Math.round((config.subathon.bonus_sub_minutes + addMin) * 100) / 100;
     }
 
     const saved = saveGoalConfig(config);
     console.log(`[StreamGoal] 🔔 +${deltaSubs} Sub => +${addMin} phút! (Tổng Sub: ${saved.subathon.current_subs})`);
-    return emitGoal(io, saved, addMin > 0 ? { source: 'sub', delta: deltaSubs, added_minutes: addMin, label: `+${addMin}p 🔔` } : null);
+    return emitGoal(io, saved, addMin > 0 ? { source: 'sub', delta: deltaSubs, added_minutes: addMin, label: formatShortAddedLabel(addMin, '🔔') } : null);
 }
 
-// Xử lý Donate cho Goal (tự phân nhánh theo mode 'donation' hoặc 'subathon')
+// Xử lý Donate cho Goal (tự phân nhánh theo mode 'donation' hoặc 'subathon', áp dụng mốc giảm % chung)
 function applyDonation(amountVnd, io) {
     if (!amountVnd || amountVnd <= 0) return null;
     const config = getGoalConfig();
 
     if (config.mode === 'subathon') {
         const beforeMinutes = getTotalTargetMinutes(config.subathon);
-        const addMin = calculateDonateBonusMinutes(
-            amountVnd,
+        const baseMin = (amountVnd / (config.subathon.donate_per_vnd || 5000)) * (config.subathon.donate_minutes || 0);
+        const addMin = calculateScaledBonusMinutes(
+            baseMin,
             beforeMinutes,
-            config.subathon.donate_tiers,
+            config.subathon.rate_milestones,
             config.subathon.max_hours
         );
         config.subathon.total_donated = (config.subathon.total_donated || 0) + amountVnd;
         config.subathon.bonus_donate_minutes = Math.round((config.subathon.bonus_donate_minutes + addMin) * 100) / 100;
         const saved = saveGoalConfig(config);
         console.log(`[StreamGoal] 💸 Donate ${amountVnd.toLocaleString('vi-VN')}đ => +${addMin} phút! (Tổng mục tiêu: ${(getTotalTargetMinutes(saved.subathon) / 60).toFixed(2)} giờ)`);
-        return emitGoal(io, saved, addMin > 0 ? { source: 'donate', amount: amountVnd, added_minutes: addMin, label: `+${addMin}p 💸` } : null);
+        return emitGoal(io, saved, addMin > 0 ? { source: 'donate', amount: amountVnd, added_minutes: addMin, label: formatShortAddedLabel(addMin, '💸') } : null);
     }
 
     // Chế độ Donation Goal tiêu chuẩn
@@ -470,8 +522,8 @@ module.exports = {
     getGoalConfig,
     saveGoalConfig,
     getTotalTargetMinutes,
-    getActiveDonateTier,
-    calculateDonateBonusMinutes,
+    getActiveMilestone,
+    calculateScaledBonusMinutes,
     buildGoalPayload,
     emitGoal,
     applyLikeBonus,

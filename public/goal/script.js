@@ -62,34 +62,49 @@ const stopGuideTimers = () => {
     if (panel) panel.classList.remove('visible');
 };
 
-// Format phút gọn đẹp (vd: 1 -> "+1 phút", 0.5 -> "+30 giây")
+// Format phút gọn đẹp (vd: 1 -> "+1 phút", 0.8 -> "+48 giây", 1.5 -> "+1p 30s")
 const formatBonusMinuteText = (mins) => {
-    const val = Number(mins) || 0;
-    if (val > 0 && val < 1) {
-        return `+${Math.round(val * 60)} giây`;
-    }
-    return `+${val} phút`;
+    const totalSec = Math.round((Number(mins) || 0) * 60);
+    if (totalSec <= 0) return '+0s';
+    if (totalSec < 60) return `+${totalSec} giây`;
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return s > 0 ? `+${m}p ${s}s` : `+${m} phút`;
 };
 
-// Cập nhật nội dung và chu kỳ hiện panel hướng dẫn bên phải
+// Cập nhật nội dung và chu kỳ hiện panel hướng dẫn bên phải (tự phản ánh % giảm mốc hiện tại)
 const updatePandoraGuide = (sub) => {
     const panel = document.getElementById('pandora-guide-panel');
     const listEl = document.getElementById('pandora-guide-list');
     if (!panel || !listEl) return;
 
-    const rows = [];
-    if ((Number(sub.like_minutes) || 0) > 0) {
-        rows.push({ label: '👍 Bấm Like', val: formatBonusMinuteText(sub.like_minutes) });
-    }
-    if ((Number(sub.sub_minutes) || 0) > 0) {
-        rows.push({ label: '🔔 Sub kênh', val: formatBonusMinuteText(sub.sub_minutes) });
+    const activeMs = sub.active_milestone || { from_hours: 0, reduce_percent: 0, factor: 1 };
+    const factor = Number(activeMs.factor) || Math.max(0.01, (100 - (Number(activeMs.reduce_percent) || 0)) / 100);
+    const eff = sub.effective_rates || {
+        like_minutes: (Number(sub.like_minutes) || 0) * factor,
+        sub_minutes: (Number(sub.sub_minutes) || 0) * factor,
+        donate_minutes: Number(sub.donate_minutes) || 1,
+        donate_per_vnd: Math.round((Number(sub.donate_per_vnd) || 5000) / factor)
+    };
+
+    const headerEl = panel.querySelector('.guide-header');
+    if (headerEl) {
+        headerEl.textContent = activeMs.reduce_percent > 0
+            ? `✦ CỘNG GIỜ STREAM (-${activeMs.reduce_percent}%) ✦`
+            : '✦ CỘNG GIỜ STREAM ✦';
     }
 
-    const activeTier = sub.active_tier || (Array.isArray(sub.donate_tiers) ? sub.donate_tiers[0] : null);
-    if (activeTier && (Number(activeTier.minutes) || 0) > 0) {
-        const vnd = Number(activeTier.per_vnd) || 20000;
+    const rows = [];
+    if ((Number(eff.like_minutes) || 0) > 0) {
+        rows.push({ label: '👍 Bấm Like', val: formatBonusMinuteText(eff.like_minutes) });
+    }
+    if ((Number(eff.sub_minutes) || 0) > 0) {
+        rows.push({ label: '🔔 Sub kênh', val: formatBonusMinuteText(eff.sub_minutes) });
+    }
+    if ((Number(eff.donate_minutes) || 0) > 0 && (Number(eff.donate_per_vnd) || 0) > 0) {
+        const vnd = Math.round(Number(eff.donate_per_vnd));
         const vndLabel = vnd >= 1000 && vnd % 1000 === 0 ? `${vnd / 1000}k` : `${formatMoney(vnd)}đ`;
-        rows.push({ label: `💸 Donate ${vndLabel}`, val: formatBonusMinuteText(activeTier.minutes) });
+        rows.push({ label: `💸 Donate ${vndLabel}`, val: formatBonusMinuteText(eff.donate_minutes) });
     }
 
     listEl.innerHTML = rows.map((r) => `

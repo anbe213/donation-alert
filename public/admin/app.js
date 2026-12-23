@@ -231,35 +231,76 @@ document.querySelectorAll('#goal-mode-switcher .mode-pill').forEach((btn) => {
     btn.addEventListener('click', () => setGoalModeUI(btn.dataset.mode));
 });
 
-function renderDonateTiers(tiers) {
+function formatShortMinPreview(mins) {
+    const totalSec = Math.round((Number(mins) || 0) * 60);
+    if (totalSec <= 0) return '0s';
+    if (totalSec < 60) return `${totalSec}s`;
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return s > 0 ? `${m}p ${s}s` : `${m}p`;
+}
+
+function buildMilestonePreviewText(reducePercent) {
+    const factor = Math.max(0.01, (100 - Math.min(99, Math.max(0, Number(reducePercent) || 0))) / 100);
+    const baseLike = Number(document.getElementById('sub-like-minutes')?.value) || 0;
+    const baseSub = Number(document.getElementById('sub-sub-minutes')?.value) || 0;
+    const baseDonMin = Number(document.getElementById('sub-donate-minutes')?.value) || 1;
+    const baseDonVnd = Number(document.getElementById('sub-donate-per-vnd')?.value) || 5000;
+
+    const effLike = formatShortMinPreview(baseLike * factor);
+    const effSub = formatShortMinPreview(baseSub * factor);
+    const effVnd = Math.round(baseDonVnd / factor).toLocaleString('vi-VN');
+    return `Like: +${effLike} • Sub: +${effSub} • ${baseDonMin}p = ${effVnd}đ`;
+}
+
+function refreshAllMilestonePreviews() {
+    document.querySelectorAll('.tier-row').forEach((r) => {
+        const pct = r.querySelector('.tier-reduce-percent')?.value;
+        const prev = r.querySelector('.tier-preview');
+        if (prev) prev.textContent = buildMilestonePreviewText(pct);
+    });
+}
+
+['sub-like-minutes', 'sub-sub-minutes', 'sub-donate-minutes', 'sub-donate-per-vnd'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', refreshAllMilestonePreviews);
+});
+
+function renderRateMilestones(milestones) {
     const container = document.getElementById('donate-tiers-list');
     if (!container) return;
     container.innerHTML = '';
-    const list = Array.isArray(tiers) && tiers.length > 0
-        ? tiers
-        : [{ from_hours: 0, minutes: 5, per_vnd: 20000 }];
+    const list = Array.isArray(milestones) && milestones.length > 0
+        ? milestones
+        : [{ from_hours: 0, reduce_percent: 0 }];
 
-    list.forEach((t, idx) => {
+    list.forEach((m, idx) => {
         const row = document.createElement('div');
         row.className = 'tier-row';
         row.innerHTML = `
             <div class="field">
                 <label>Từ mốc giờ (Mốc ${idx + 1})</label>
-                <input type="number" class="tier-from-hours" value="${t.from_hours ?? 0}" min="0" step="0.5">
+                <input type="number" class="tier-from-hours" value="${m.from_hours ?? 0}" min="0" step="0.5">
             </div>
             <div class="field">
-                <label>Cộng <strong>C</strong> phút</label>
-                <input type="number" class="tier-minutes" value="${t.minutes ?? 5}" min="0" step="0.5">
+                <label>Giảm giá trị (%)</label>
+                <input type="number" class="tier-reduce-percent" value="${m.reduce_percent ?? 0}" min="0" max="99" step="5">
             </div>
             <div class="field">
-                <label>Với mỗi <strong>D</strong> đồng (VNĐ)</label>
-                <input type="number" class="tier-per-vnd" value="${t.per_vnd ?? 20000}" min="1000" step="5000">
+                <label>Tỷ lệ thực tế sau giảm</label>
+                <div class="tier-preview muted" style="padding: 9px 10px; background: rgba(255,255,255,0.03); border-radius: 7px; font-size: 12.5px;"></div>
             </div>
             <button type="button" class="btn btn-sm btn-ghost btn-del-tier">🗑️</button>
         `;
+        const pctInput = row.querySelector('.tier-reduce-percent');
+        const prevEl = row.querySelector('.tier-preview');
+        prevEl.textContent = buildMilestonePreviewText(m.reduce_percent ?? 0);
+        pctInput.addEventListener('input', () => {
+            prevEl.textContent = buildMilestonePreviewText(pctInput.value);
+        });
         row.querySelector('.btn-del-tier').addEventListener('click', () => {
             if (container.children.length <= 1) {
-                showToast('Cần giữ lại ít nhất 1 mốc Donate!', 'error');
+                showToast('Cần giữ lại ít nhất 1 mốc!', 'error');
                 return;
             }
             row.remove();
@@ -283,8 +324,11 @@ function updateSubathonStatsUI(sub) {
     document.getElementById('sub-stat-donate').textContent = `+${sub.bonus_donate_minutes || 0} phút`;
 
     const tierEl = document.getElementById('sub-stat-tier');
-    if (tierEl && sub.active_tier) {
-        tierEl.textContent = `Đang áp dụng: +${sub.active_tier.minutes}p / ${Number(sub.active_tier.per_vnd).toLocaleString('vi-VN')}đ`;
+    if (tierEl && sub.active_milestone) {
+        const ms = sub.active_milestone;
+        tierEl.textContent = ms.reduce_percent > 0
+            ? `Mốc ≥${ms.from_hours}h: giảm ${ms.reduce_percent}% (còn ${100 - ms.reduce_percent}%)`
+            : `Mốc ≥${ms.from_hours}h: 100% giá trị gốc`;
     }
 }
 
@@ -310,11 +354,13 @@ async function loadGoalConfig() {
     document.getElementById('sub-guide-duration').value = sub.guide_duration_seconds ?? 10;
     document.getElementById('sub-like-minutes').value = sub.like_minutes ?? 1;
     document.getElementById('sub-sub-minutes').value = sub.sub_minutes ?? 5;
+    document.getElementById('sub-donate-minutes').value = sub.donate_minutes ?? 1;
+    document.getElementById('sub-donate-per-vnd').value = sub.donate_per_vnd ?? 5000;
     document.getElementById('sub-yt-channel').value = sub.youtube_channel || '';
     document.getElementById('sub-initial-subs').value = sub.initial_subs ?? 0;
     document.getElementById('sub-current-subs').value = sub.current_subs ?? 0;
     document.getElementById('sub-poll-interval').value = sub.sub_poll_interval_seconds ?? 30;
-    renderDonateTiers(sub.donate_tiers);
+    renderRateMilestones(sub.rate_milestones);
     updateSubathonStatsUI(sub);
 }
 
@@ -528,24 +574,21 @@ document.getElementById('btn-save-alert').addEventListener('click', async () => 
 document.getElementById('btn-add-donate-tier').addEventListener('click', () => {
     const rows = Array.from(document.querySelectorAll('.tier-row')).map((r) => ({
         from_hours: Number(r.querySelector('.tier-from-hours').value) || 0,
-        minutes: Number(r.querySelector('.tier-minutes').value) || 0,
-        per_vnd: Number(r.querySelector('.tier-per-vnd').value) || 10000
+        reduce_percent: Number(r.querySelector('.tier-reduce-percent').value) || 0
     }));
-    const last = rows[rows.length - 1] || { from_hours: 0, minutes: 5, per_vnd: 20000 };
+    const last = rows[rows.length - 1] || { from_hours: 0, reduce_percent: 0 };
     rows.push({
-        from_hours: last.from_hours + 4,
-        minutes: last.minutes,
-        per_vnd: last.per_vnd * 2
+        from_hours: last.from_hours === 0 ? 12 : last.from_hours + 4,
+        reduce_percent: Math.min(90, last.reduce_percent + 20)
     });
-    renderDonateTiers(rows);
+    renderRateMilestones(rows);
 });
 
 document.getElementById('btn-save-goal').addEventListener('click', async () => {
     try {
-        const tiers = Array.from(document.querySelectorAll('.tier-row')).map((r) => ({
+        const milestones = Array.from(document.querySelectorAll('.tier-row')).map((r) => ({
             from_hours: Math.max(0, Number(r.querySelector('.tier-from-hours').value) || 0),
-            minutes: Math.max(0, Number(r.querySelector('.tier-minutes').value) || 0),
-            per_vnd: Math.max(1000, Number(r.querySelector('.tier-per-vnd').value) || 10000)
+            reduce_percent: Math.min(99, Math.max(0, Number(r.querySelector('.tier-reduce-percent').value) || 0))
         }));
 
         const prevSub = (cachedConfigs.goal && cachedConfigs.goal.subathon) || {};
@@ -565,17 +608,19 @@ document.getElementById('btn-save-goal').addEventListener('click', async () => {
                 guide_duration_seconds: Math.max(3, parseInt(document.getElementById('sub-guide-duration').value, 10) || 10),
                 like_minutes: Math.max(0, Number(document.getElementById('sub-like-minutes').value) || 0),
                 sub_minutes: Math.max(0, Number(document.getElementById('sub-sub-minutes').value) || 0),
+                donate_minutes: Math.max(0, Number(document.getElementById('sub-donate-minutes').value) || 0),
+                donate_per_vnd: Math.max(1000, Number(document.getElementById('sub-donate-per-vnd').value) || 5000),
                 youtube_channel: document.getElementById('sub-yt-channel').value.trim(),
                 initial_subs: Math.max(0, parseInt(document.getElementById('sub-initial-subs').value, 10) || 0),
                 current_subs: Math.max(0, parseInt(document.getElementById('sub-current-subs').value, 10) || 0),
                 sub_poll_interval_seconds: Math.max(15, parseInt(document.getElementById('sub-poll-interval').value, 10) || 30),
-                donate_tiers: tiers
+                rate_milestones: milestones
             }
         };
         const res = await apiJson('/api/admin/config/goal', { method: 'PUT', body: JSON.stringify(payload) });
         cachedConfigs.goal = res.data || payload;
         if (cachedConfigs.goal.subathon) {
-            renderDonateTiers(cachedConfigs.goal.subathon.donate_tiers);
+            renderRateMilestones(cachedConfigs.goal.subathon.rate_milestones);
             updateSubathonStatsUI(cachedConfigs.goal.subathon);
         }
         showToast('Đã lưu & cập nhật Goal lên OBS!');
