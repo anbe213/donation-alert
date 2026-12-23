@@ -186,6 +186,8 @@ async function loadAlertConfig() {
     const cfg = await apiJson('/api/admin/config/alert');
     cachedConfigs.alert = cfg;
     document.getElementById('alert-enable-ai').checked = Boolean(cfg.enable_ai_parsing);
+    document.getElementById('alert-enable-sound').checked = cfg.enable_alert_sound !== false;
+    document.getElementById('alert-sound-file').value = cfg.alert_sound_file || 'assets/donate_sound.wav';
     document.getElementById('alert-enable-vieneu').checked = cfg.enable_vieneu_tts !== false;
     document.getElementById('alert-show-log').checked = cfg.showLog !== false;
     document.getElementById('alert-vieneu-voice').value = cfg.vieneu_voice || 'Ngọc Trân';
@@ -453,6 +455,9 @@ document.getElementById('btn-clear-logs').addEventListener('click', async () => 
 
 // Quick Tests
 document.getElementById('btn-test-alert').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-test-alert');
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang tạo âm thanh...';
     try {
         await apiJson('/api/admin/test/alert', {
             method: 'POST',
@@ -462,9 +467,12 @@ document.getElementById('btn-test-alert').addEventListener('click', async () => 
                 message: document.getElementById('test-alert-msg').value
             })
         });
-        showToast('Đã gửi Test Alert xuống OBS!');
+        showToast('Đã gửi Test Alert (Full sound + TTS) xuống OBS!');
     } catch (err) {
         showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🔔 Test Alert';
     }
 });
 
@@ -495,6 +503,8 @@ document.getElementById('btn-save-alert').addEventListener('click', async () => 
             ...(cachedConfigs.alert || {}),
             showLog: document.getElementById('alert-show-log').checked,
             enable_ai_parsing: document.getElementById('alert-enable-ai').checked,
+            enable_alert_sound: document.getElementById('alert-enable-sound').checked,
+            alert_sound_file: document.getElementById('alert-sound-file').value.trim() || 'assets/donate_sound.wav',
             enable_vieneu_tts: document.getElementById('alert-enable-vieneu').checked,
             vieneu_voice: document.getElementById('alert-vieneu-voice').value.trim() || 'Ngọc Trân',
             tts_vietnamese: document.getElementById('alert-tts-vi').value,

@@ -308,11 +308,11 @@ function parseChannelInput(rawInput) {
     return { type: 'handle', value: trimmed.replace(/^@/, '') };
 }
 
-// Parse chuỗi số sub rút gọn (vd: "1.25K", "1,25 N", "12,345", "1.2M")
+// Parse chuỗi số sub rút gọn (vd: "1.25K", "6.76 thousand", "1,25 N", "12,345", "1.2M")
 function parseCompactSubscriberCount(text) {
     if (!text) return null;
     const clean = String(text).trim().toLowerCase();
-    const match = clean.match(/([0-9]+(?:[.,][0-9]+)?)\s*(k|n|nghìn|m|tr|triệu)?/i);
+    const match = clean.match(/([0-9]+(?:[.,][0-9]+)?)\s*(thousand|million|nghìn|triệu|tr|k|n|m)?/i);
     if (!match) return null;
 
     let numStr = match[1];
@@ -322,8 +322,8 @@ function parseCompactSubscriberCount(text) {
         numStr = numStr.replace(',', '.');
         const val = parseFloat(numStr);
         if (Number.isNaN(val)) return null;
-        if (unit === 'k' || unit === 'n' || unit === 'nghìn') return Math.round(val * 1000);
-        if (unit === 'm' || unit === 'tr' || unit === 'triệu') return Math.round(val * 1000000);
+        if (unit === 'k' || unit === 'n' || unit === 'nghìn' || unit === 'thousand') return Math.round(val * 1000);
+        if (unit === 'm' || unit === 'tr' || unit === 'triệu' || unit === 'million') return Math.round(val * 1000000);
     }
 
     const digits = numStr.replace(/[^0-9]/g, '');
@@ -376,10 +376,16 @@ async function fetchYouTubeSubscribers(rawChannelInput) {
             const count = parseCompactSubscriberCount(m1[1]);
             if (count !== null) return count;
         }
-        // Mẫu 2: "content":"1.25K subscribers" trong metadataParts mới của YouTube
-        const m2 = html.match(/"content"\s*:\s*"([0-9.,]+\s*[KMNkmn]?\s*(?:subscribers?|người đăng ký))"/i);
+        // Mẫu 2: "accessibilityLabel":"6.76 thousand subscribers, 1.3K videos" (giao diện YouTube mới)
+        const m2 = html.match(/"accessibilityLabel"\s*:\s*"([0-9.,]+\s*(?:thousand|million|nghìn|triệu|tr|k|n|m)?\s*(?:subscribers?|người đăng ký))/i);
         if (m2) {
             const count = parseCompactSubscriberCount(m2[1]);
+            if (count !== null) return count;
+        }
+        // Mẫu 3: "content":"1.25K subscribers" trong metadataParts của YouTube
+        const m3 = html.match(/"content"\s*:\s*"([0-9.,]+\s*(?:thousand|million|nghìn|triệu|tr|k|n|m)?\s*(?:subscribers?|người đăng ký))"/i);
+        if (m3) {
+            const count = parseCompactSubscriberCount(m3[1]);
             if (count !== null) return count;
         }
     } catch (e) {

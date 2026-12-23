@@ -6,6 +6,7 @@ const systemManager = require('../services/systemManager');
 const likeService = require('../services/youtubeLikeService');
 const streamGoalService = require('../services/streamGoalService');
 const youtubeChatService = require('../services/youtubeChatService');
+const webhookController = require('../controllers/webhookController');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const PATHS = {
@@ -261,14 +262,14 @@ function createAdminRouter(io, lifecycle = {}) {
         }
     });
 
-    // Test nhanh Alert Donate (không lưu DB, không cộng Goal)
-    router.post('/test/alert', (req, res) => {
+    // Test full Alert Donate như thật (sound donate + hiển thị + mưa item + giọng đọc VieNeu-TTS; không lưu DB/Goal)
+    router.post('/test/alert', async (req, res) => {
         try {
-            const alertCfg = readJsonFile(PATHS.alert, {});
+            const alertConfig = webhookController.loadAlertConfig();
             const name = (req.body?.name || 'Người xem thử nghiệm').trim();
             const amount = parseInt(req.body?.amount, 10) || 50000;
             const message = (req.body?.message || 'Chúc streamer buổi live vui vẻ!').trim();
-            const tiers = alertCfg.rain_tiers || { tier1_min: 0, tier2_min: 20000, tier3_min: 50000, tier4_min: 100000 };
+            const tiers = alertConfig.rainTiers || { tier1_min: 0, tier2_min: 20000, tier3_min: 50000, tier4_min: 100000 };
 
             let rainItem = 1;
             if (amount >= tiers.tier4_min) rainItem = 4;
@@ -283,11 +284,21 @@ function createAdminRouter(io, lifecycle = {}) {
                 description: message,
                 transaction_date: new Date().toISOString(),
                 rain_item: rainItem,
-                rain_density: alertCfg.rain_density ?? 1
+                rain_density: alertConfig.rainDensity ?? 1
             };
 
+            const alertSoundUrl = webhookController.resolveAlertSoundUrl(alertConfig);
+            if (alertSoundUrl) {
+                donationInfo.alert_sound_url = alertSoundUrl;
+            }
+
+            const ttsUrl = await webhookController.generateDonationTts(donationInfo, alertConfig);
+            if (ttsUrl) {
+                donationInfo.local_tts_url = ttsUrl;
+            }
+
             io.emit('new_donation', donationInfo);
-            console.log(`🧪 [Test Alert] Đã gửi thông báo thử: ${name} - ${amount.toLocaleString('vi-VN')}đ`);
+            console.log(`🧪 [Test Alert] Đã gửi thông báo thử (full sound + TTS): ${name} - ${amount.toLocaleString('vi-VN')}đ`);
             res.json({ ok: true, donation: donationInfo });
         } catch (err) {
             res.status(500).json({ ok: false, error: err.message });

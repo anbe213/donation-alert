@@ -167,6 +167,13 @@
                             </label>
                             <label class="toggle-row">
                                 <div>
+                                    <div class="toggle-title">Âm thanh báo donate đầu vào (.wav)</div>
+                                    <div class="toggle-desc">Phát chuông/âm thanh báo donate trước, xong mới đọc giọng VieNeu-TTS.</div>
+                                </div>
+                                <input type="checkbox" id="alert-enable-sound" class="switch">
+                            </label>
+                            <label class="toggle-row">
+                                <div>
                                     <div class="toggle-title">Giọng đọc VieNeu-TTS (Offline)</div>
                                     <div class="toggle-desc">Đọc tên, số tiền và lời nhắn bằng Python VieNeu-TTS.</div>
                                 </div>
@@ -182,6 +189,11 @@
                         </div>
 
                         <div class="field" style="margin-top: 16px;">
+                            <label>File âm thanh báo donate (trong <code>public/alert/</code>)</label>
+                            <input type="text" id="alert-sound-file" placeholder="assets/donate_sound.wav">
+                        </div>
+
+                        <div class="field">
                             <label>Tên giọng đọc VieNeu-TTS</label>
                             <input type="text" id="alert-vieneu-voice" list="voice-presets" placeholder="VD: Ngọc Trân">
                             <datalist id="voice-presets">

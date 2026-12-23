@@ -5,6 +5,7 @@ const ngrok = require('@ngrok/ngrok');
 const likeService = require('./youtubeLikeService');
 const streamGoalService = require('./streamGoalService');
 const youtubeChatService = require('./youtubeChatService');
+const webhookController = require('../controllers/webhookController');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
@@ -296,6 +297,7 @@ class SystemManager {
             this.stopCountdownTick();
             streamGoalService.stopSubathonServices(this.io);
             youtubeChatService.stopChatPoller();
+            webhookController.stopTtsDaemon();
 
             try {
                 if (this.ngrokListener && typeof this.ngrokListener.close === 'function') {

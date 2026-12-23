@@ -1,10 +1,12 @@
 node_modules/
+__pycache__/
+*.pyc
 .env
 .DS_Store
 *.db
 *.sqlite
 *.sqlite3
-public/alert/assets/*.wav
+public/alert/assets/tts_*.wav
 payloads.log
 
 # Runtime widget configs (giữ dữ liệu từng máy, chỉ commit file *.example.json)

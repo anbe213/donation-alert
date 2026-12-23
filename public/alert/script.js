@@ -18,6 +18,7 @@ const alertImage = document.getElementById('alert-image');
 // Hàng đợi để xử lý nhiều người donate cùng lúc (tránh chèn lên nhau)
 let alertQueue = [];
 let isPlaying = false;
+let currentAlertAudio = null;
 let currentTtsAudio = null;
 let currentWatchdog = null;
 
@@ -28,6 +29,15 @@ const formatMoney = (amount) => {
 
 // Hàm dừng và dọn dẹp âm thanh hiện tại nếu có
 function stopCurrentAudio() {
+    if (currentAlertAudio) {
+        try {
+            currentAlertAudio.pause();
+            currentAlertAudio.currentTime = 0;
+            currentAlertAudio.onended = null;
+            currentAlertAudio.onerror = null;
+        } catch (e) {}
+        currentAlertAudio = null;
+    }
     if (currentTtsAudio) {
         try {
             currentTtsAudio.pause();
@@ -171,37 +181,62 @@ function playNextAlert() {
         tryFinishAlert();
     }, MIN_DISPLAY_TIME);
 
-    // Điều kiện 2: Bắt đầu phát giọng đọc ngay lập tức (không cần chờ chuông)
-    if (data.local_tts_url) {
-        // Ưu tiên 1: Phát giọng VieNeu-TTS (Offline)
-        const localAudio = new Audio(data.local_tts_url);
-        currentTtsAudio = localAudio;
+    // Điều kiện 2: Flow âm thanh: Phát sound báo donate trước -> sau đó đọc giọng VieNeu-TTS
+    const playTtsVoice = () => {
+        if (isFinishing) return;
+        if (data.local_tts_url) {
+            const localAudio = new Audio(data.local_tts_url);
+            currentTtsAudio = localAudio;
 
-        localAudio.onended = () => {
+            localAudio.onended = () => {
+                isTtsFinished = true;
+                currentTtsAudio = null;
+                tryFinishAlert();
+            };
+
+            localAudio.onerror = (err) => {
+                console.warn('[Alert] Lỗi phát âm thanh local_tts:', err);
+                isTtsFinished = true;
+                currentTtsAudio = null;
+                tryFinishAlert();
+            };
+
+            localAudio.play().catch(e => {
+                console.warn('[Alert] Không thể phát âm thanh TTS:', e.message);
+                alertMessage.innerText = "[LỖI ÂM THANH OFFLINE]: " + e.message;
+                isTtsFinished = true;
+                currentTtsAudio = null;
+                tryFinishAlert();
+            });
+        } else {
             isTtsFinished = true;
-            currentTtsAudio = null;
             tryFinishAlert();
+        }
+    };
+
+    if (data.alert_sound_url) {
+        const chimeAudio = new Audio(data.alert_sound_url);
+        currentAlertAudio = chimeAudio;
+
+        let ttsStarted = false;
+        const proceedToTts = () => {
+            if (ttsStarted) return;
+            ttsStarted = true;
+            currentAlertAudio = null;
+            playTtsVoice();
         };
 
-        localAudio.onerror = (err) => {
-            console.warn('[Alert] Lỗi phát âm thanh local_tts:', err);
-            isTtsFinished = true;
-            currentTtsAudio = null;
-            tryFinishAlert();
+        chimeAudio.onended = proceedToTts;
+        chimeAudio.onerror = (err) => {
+            console.warn('[Alert] Không phát được sound donate, chuyển thẳng sang đọc TTS:', err);
+            proceedToTts();
         };
-
-        localAudio.play().catch(e => {
-            console.warn('[Alert] Không thể phát âm thanh TTS:', e.message);
-            alertMessage.innerText = "[LỖI ÂM THANH OFFLINE]: " + e.message;
-            isTtsFinished = true;
-            currentTtsAudio = null;
-            tryFinishAlert();
+        chimeAudio.play().catch((e) => {
+            console.warn('[Alert] Trình duyệt chặn/lỗi phát sound donate:', e.message);
+            proceedToTts();
         });
-
     } else {
-        // Không có file âm thanh
-        isTtsFinished = true;
-        tryFinishAlert();
+        playTtsVoice();
     }
 
     // Watchdog an toàn: Nếu sau 40s âm thanh bị treo bất thường thì tự động giải phóng hàng đợi

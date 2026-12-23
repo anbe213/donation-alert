@@ -26,6 +26,8 @@ const loadAlertConfig = () => {
         ttsEnTemplate: "{name} sent you {amount} with message {message}",
         enableVieneu: true,
         vieneuVoice: "Ngọc Trân",
+        enableAlertSound: true,
+        alertSoundFile: "assets/donate_sound.wav",
         rainDensity: 1,
         rainTiers: { tier1_min: 0, tier2_min: 20000, tier3_min: 50000, tier4_min: 100000 }
     };
@@ -40,6 +42,8 @@ const loadAlertConfig = () => {
         if (configData.tts_english) config.ttsEnTemplate = configData.tts_english;
         if (configData.enable_vieneu_tts !== undefined) config.enableVieneu = configData.enable_vieneu_tts;
         if (configData.vieneu_voice) config.vieneuVoice = configData.vieneu_voice;
+        if (configData.enable_alert_sound !== undefined) config.enableAlertSound = configData.enable_alert_sound;
+        if (configData.alert_sound_file) config.alertSoundFile = configData.alert_sound_file;
         if (configData.rain_density !== undefined) config.rainDensity = configData.rain_density;
         if (configData.rain_tiers) config.rainTiers = configData.rain_tiers;
         if (configData.enable_ai_parsing !== undefined) config.enableAiParsing = configData.enable_ai_parsing;
@@ -50,54 +54,160 @@ const loadAlertConfig = () => {
     return config;
 };
 
-// Hàm gọi Python VieNeu-TTS bất đồng bộ (không block Node.js event loop)
-const runPythonTts = (text, outputFilePath, voice, timeoutMs = 25000) => {
-    return new Promise((resolve) => {
-        let stdout = '';
-        let stderr = '';
-        let finished = false;
-        let timedOut = false;
+// ===== Persistent VieNeu-TTS Python Daemon (nạp mô hình 1 lần, các lần sau chỉ ~1-2s) =====
+const RES_PREFIX = 'VIENEU_RES:';
+let ttsProc = null;
+let ttsReady = false;
+let ttsReadyPromise = null;
+let ttsStdoutBuf = '';
+let ttsStderrTail = '';
+let ttsReqSeq = 0;
+let ttsPending = null; // { id, resolve, timer }
 
-        const child = spawn('python', [
-            'tts_worker.py',
-            '--text', text,
-            '--output', outputFilePath,
-            '--voice', voice
-        ], {
+const stopTtsDaemon = () => {
+    ttsReady = false;
+    ttsReadyPromise = null;
+    if (ttsPending) {
+        clearTimeout(ttsPending.timer);
+        const p = ttsPending;
+        ttsPending = null;
+        p.resolve({ status: -1, stdout: '', stderr: ttsStderrTail, error: new Error('VieNeu-TTS daemon đã dừng') });
+    }
+    if (ttsProc) {
+        try { ttsProc.kill(); } catch (_) {}
+        ttsProc = null;
+    }
+};
+
+const ensureTtsDaemon = (startupTimeoutMs = 60000) => {
+    if (ttsProc && ttsReady) {
+        return Promise.resolve();
+    }
+    if (ttsReadyPromise) {
+        return ttsReadyPromise;
+    }
+
+    ttsReadyPromise = new Promise((resolve, reject) => {
+        ttsStdoutBuf = '';
+        ttsStderrTail = '';
+        console.log('[VieNeu-TTS] Đang khởi động worker nền & nạp mô hình lần đầu (chỉ nạp 1 lần)...');
+
+        const child = spawn('python', ['-u', 'tts_worker.py', '--daemon'], {
             cwd: path.join(__dirname, '..')
         });
+        ttsProc = child;
 
-        const timer = setTimeout(() => {
-            if (!finished) {
-                timedOut = true;
-                try {
-                    child.kill();
-                } catch (e) {}
+        let settled = false;
+        const finishReady = (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(startTimer);
+            if (err) {
+                ttsReady = false;
+                ttsReadyPromise = null;
+                try { child.kill(); } catch (_) {}
+                if (ttsProc === child) ttsProc = null;
+                reject(err);
+            } else {
+                ttsReady = true;
+                console.log('[VieNeu-TTS] ✅ Worker nền đã nạp mô hình xong và sẵn sàng!');
+                resolve();
             }
-        }, timeoutMs);
+        };
+
+        const startTimer = setTimeout(() => {
+            finishReady(new Error(`Timeout nạp mô hình VieNeu-TTS sau ${startupTimeoutMs}ms`));
+        }, startupTimeoutMs);
 
         child.stdout.on('data', (chunk) => {
-            stdout += chunk.toString('utf8');
+            ttsStdoutBuf += chunk.toString('utf8');
+            let nl;
+            while ((nl = ttsStdoutBuf.indexOf('\n')) !== -1) {
+                const line = ttsStdoutBuf.slice(0, nl).trim();
+                ttsStdoutBuf = ttsStdoutBuf.slice(nl + 1);
+                if (!line.startsWith(RES_PREFIX)) continue;
+
+                let msg;
+                try {
+                    msg = JSON.parse(line.slice(RES_PREFIX.length));
+                } catch (_) {
+                    continue;
+                }
+
+                if (msg.ready !== undefined && !settled) {
+                    if (msg.ready) finishReady(null);
+                    else finishReady(new Error(msg.error || 'Khởi tạo VieNeu-TTS thất bại'));
+                } else if (ttsPending && msg.id === ttsPending.id) {
+                    const p = ttsPending;
+                    ttsPending = null;
+                    clearTimeout(p.timer);
+                    if (msg.ok) {
+                        p.resolve({ status: 0, stdout: '', stderr: '', error: null });
+                    } else {
+                        p.resolve({ status: 1, stdout: '', stderr: msg.error || 'Lỗi sinh âm thanh', error: new Error(msg.error || 'Lỗi sinh âm thanh') });
+                    }
+                }
+            }
         });
 
         child.stderr.on('data', (chunk) => {
-            stderr += chunk.toString('utf8');
+            ttsStderrTail = (ttsStderrTail + chunk.toString('utf8')).slice(-800);
         });
 
-        child.on('error', (error) => {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timer);
-            resolve({ status: -1, stdout, stderr, error });
+        child.on('error', (err) => {
+            finishReady(err);
+            if (ttsProc === child) stopTtsDaemon();
         });
 
         child.on('close', (code) => {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timer);
-            const error = timedOut ? new Error(`Timeout sau ${timeoutMs}ms`) : null;
-            resolve({ status: timedOut ? -1 : code, stdout, stderr, error });
+            if (!settled) {
+                finishReady(new Error(`Worker VieNeu-TTS thoát sớm (mã ${code}): ${ttsStderrTail.trim()}`));
+            }
+            if (ttsProc === child) {
+                ttsProc = null;
+                ttsReady = false;
+                ttsReadyPromise = null;
+                if (ttsPending) {
+                    const p = ttsPending;
+                    ttsPending = null;
+                    clearTimeout(p.timer);
+                    p.resolve({ status: code ?? -1, stdout: '', stderr: ttsStderrTail, error: new Error(`Worker VieNeu-TTS bị đóng đột ngột (mã ${code})`) });
+                }
+            }
         });
+    });
+
+    return ttsReadyPromise;
+};
+
+// Hàm gọi Python VieNeu-TTS bất đồng bộ qua worker nền (không block Node.js event loop)
+const runPythonTts = async (text, outputFilePath, voice, timeoutMs = 45000) => {
+    try {
+        await ensureTtsDaemon(60000);
+    } catch (err) {
+        return { status: -1, stdout: '', stderr: ttsStderrTail, error: err };
+    }
+
+    return new Promise((resolve) => {
+        const id = ++ttsReqSeq;
+        const timer = setTimeout(() => {
+            if (ttsPending && ttsPending.id === id) {
+                ttsPending = null;
+                stopTtsDaemon(); // Khởi động lại worker ở lần sau nếu bị treo
+                resolve({ status: -1, stdout: '', stderr: ttsStderrTail, error: new Error(`Timeout sinh giọng sau ${timeoutMs}ms`) });
+            }
+        }, timeoutMs);
+
+        ttsPending = { id, resolve, timer };
+
+        try {
+            ttsProc.stdin.write(JSON.stringify({ id, text, output: outputFilePath, voice }) + '\n');
+        } catch (err) {
+            clearTimeout(timer);
+            ttsPending = null;
+            stopTtsDaemon();
+            resolve({ status: -1, stdout: '', stderr: '', error: err });
+        }
     });
 };
 
@@ -146,6 +256,86 @@ const parseAiJsonResponse = (rawText) => {
         }
         throw new Error(`Không tìm thấy JSON hợp lệ trong phản hồi AI: "${cleaned.slice(0, 160)}"`);
     }
+};
+
+// Dọn dẹp file tts_*.wav cũ quá 3 phút & sinh giọng đọc VieNeu-TTS (dùng chung cho Donate thật và Test Alert)
+const generateDonationTts = async (donationInfo, alertConfig) => {
+    const { ttsViTemplate, enableVieneu, vieneuVoice } = alertConfig;
+
+    // Dọn dẹp các file âm thanh TTS cũ (rác)
+    const assetsDir = path.join(__dirname, '../public/alert/assets');
+    try {
+        fs.readdirSync(assetsDir).forEach(file => {
+            if (file.startsWith('tts_') && file.endsWith('.wav')) {
+                const filePath = path.join(assetsDir, file);
+                const stats = fs.statSync(filePath);
+                if (Date.now() - stats.mtimeMs > 3 * 60 * 1000) {
+                    fs.unlinkSync(filePath);
+                }
+            }
+        });
+    } catch (e) {
+        console.error('[Cleanup] Lỗi dọn dẹp file cũ:', e.message);
+    }
+
+    if (!enableVieneu || !(donationInfo.amount > 0)) {
+        return null;
+    }
+
+    const nameStr = donationInfo.account_no;
+    const amountStrVi = donationInfo.amount.toString();
+    const msgStr = (donationInfo.description || "").replace(/\[.*?\]/g, '').trim();
+
+    const textWithoutMsg = ttsViTemplate
+        .replace(/\s*(với\s*lời\s*nhắn|với\s*nội\s*dung)?\s*\{message\}/gi, '')
+        .replace('{name}', () => nameStr)
+        .replace('{amount}', () => amountStrVi)
+        .trim();
+
+    const textWithMsg = ttsViTemplate
+        .replace('{name}', () => nameStr)
+        .replace('{amount}', () => amountStrVi)
+        .replace('{message}', () => msgStr);
+
+    const hasValidMessage = Boolean(msgStr && msgStr !== 'Không có lời nhắn' && msgStr.trim() !== '');
+    const primaryText = hasValidMessage ? textWithMsg : textWithoutMsg;
+    const safePrimaryText = primaryText.replace(/["\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
+
+    try {
+        const fileName = `tts_${Date.now()}.wav`;
+        const outputFilePath = path.join(assetsDir, fileName);
+
+        console.log(`[VieNeu-TTS] Đang gọi Python sinh giọng đọc offline: "${safePrimaryText}" (Giọng: ${vieneuVoice})`);
+        let pyResult = await runPythonTts(safePrimaryText, outputFilePath, vieneuVoice, 45000);
+
+        if ((pyResult.status !== 0 || !fs.existsSync(outputFilePath)) && hasValidMessage) {
+            const reason = pyResult.error?.message || pyResult.stderr || pyResult.stdout || `mã lỗi ${pyResult.status}`;
+            try {
+                if (fs.existsSync(outputFilePath)) fs.unlinkSync(outputFilePath);
+            } catch (_) {}
+            const safeFallbackText = textWithoutMsg.replace(/["\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
+            console.warn(`[VieNeu-TTS] Lỗi khi sinh giọng có lời nhắn (${reason}). Tự động thử lại bằng mẫu câu bỏ lời nhắn: "${safeFallbackText}"`);
+            pyResult = await runPythonTts(safeFallbackText, outputFilePath, vieneuVoice, 30000);
+        }
+
+        if (pyResult.status === 0 && fs.existsSync(outputFilePath)) {
+            console.log(`[VieNeu-TTS] Tạo thành công! File: ${fileName}`);
+            return `assets/${fileName}`;
+        }
+        console.error(`[VieNeu-TTS] Không thể sinh âm thanh VieNeu (mã lỗi ${pyResult.status}):`, pyResult.stderr || pyResult.stdout || pyResult.error?.message);
+    } catch (err) {
+        console.error('[VieNeu-TTS] Ngoại lệ khi gọi sinh giọng đọc:', err.message);
+    }
+    return null;
+};
+
+// Kiểm tra và trả về đường dẫn âm thanh báo donate nếu tồn tại
+const resolveAlertSoundUrl = (alertConfig) => {
+    if (!alertConfig.enableAlertSound) return null;
+    const rel = String(alertConfig.alertSoundFile || 'assets/donate_sound.wav').trim();
+    if (!rel) return null;
+    const fullPath = path.join(__dirname, '../public/alert', rel);
+    return fs.existsSync(fullPath) ? rel : null;
 };
 
 // Hàm xử lý nền sau khi đã phản hồi HTTP 200 cho APIBank
@@ -281,48 +471,6 @@ Description: ${JSON.stringify(String(desc))}`;
         transaction_date: tx.happened_at || new Date().toISOString()
     };
 
-    const nameStr = donationInfo.account_no;
-    // Gửi số nguyên gốc (không phẩy/chấm) để AI tự động hiểu và đọc đúng hàng trăm, ngàn, triệu
-    const amountStrVi = donationInfo.amount.toString();
-    
-    // Loại bỏ các thẻ trong ngoặc vuông (như [cười khẩy], [thở dài]) để bot không tự diễn
-    const msgStr = (donationInfo.description || "").replace(/\[.*?\]/g, '').trim();
-
-    // 1. Mẫu câu ngắn gọn: Cắt bỏ phần "với lời nhắn {message}" ở đằng sau
-    const textWithoutMsg = ttsViTemplate
-        .replace(/\s*(với\s*lời\s*nhắn|với\s*nội\s*dung)?\s*\{message\}/gi, '')
-        .replace('{name}', () => nameStr)
-        .replace('{amount}', () => amountStrVi)
-        .trim();
-
-    // 2. Mẫu câu đầy đủ có kèm lời nhắn
-    const textWithMsg = ttsViTemplate
-        .replace('{name}', () => nameStr)
-        .replace('{amount}', () => amountStrVi)
-        .replace('{message}', () => msgStr);
-
-    const hasValidMessage = Boolean(msgStr && msgStr !== 'Không có lời nhắn' && msgStr.trim() !== '');
-    const primaryText = hasValidMessage ? textWithMsg : textWithoutMsg;
-    const safePrimaryText = primaryText.replace(/["\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
-    
-    // --- Dọn dẹp các file âm thanh cũ (rác) ---
-    const assetsDir = path.join(__dirname, '../public/alert/assets');
-    try {
-        fs.readdirSync(assetsDir).forEach(file => {
-            if (file.startsWith('tts_') && file.endsWith('.wav')) {
-                const filePath = path.join(assetsDir, file);
-                const stats = fs.statSync(filePath);
-                const now = Date.now();
-                // Nếu file đã tồn tại quá 3 phút (thừa thời gian để phát trên OBS) thì xoá luôn
-                if (now - stats.mtimeMs > 3 * 60 * 1000) {
-                    fs.unlinkSync(filePath);
-                }
-            }
-        });
-    } catch (e) {
-        console.error('[Cleanup] Lỗi dọn dẹp file cũ:', e.message);
-    }
-    
     // Tính toán item rơi dựa vào số tiền
     let rainItem = 1;
     if (donationInfo.amount >= rainTiers.tier4_min) rainItem = 4;
@@ -331,37 +479,16 @@ Description: ${JSON.stringify(String(desc))}`;
     donationInfo.rain_item = rainItem;
     donationInfo.rain_density = rainDensity;
 
-    // --- Tích hợp AI Text-To-Speech (VieNeu-TTS) bất đồng bộ ---
-    if (enableVieneu && donationInfo.amount > 0) {
-        try {
-            const fileName = `tts_${Date.now()}.wav`;
-            const outputFilePath = path.join(__dirname, '../public/alert/assets', fileName);
-            
-            console.log(`[VieNeu-TTS] Đang gọi Python sinh giọng đọc offline: "${safePrimaryText}" (Giọng: ${vieneuVoice})`);
+    // Gắn âm thanh báo donate đầu vào (nếu có file .wav)
+    const alertSoundUrl = resolveAlertSoundUrl(alertConfig);
+    if (alertSoundUrl) {
+        donationInfo.alert_sound_url = alertSoundUrl;
+    }
 
-            let pyResult = await runPythonTts(safePrimaryText, outputFilePath, vieneuVoice, 25000);
-
-            // Nếu sinh giọng có kèm lời nhắn bị lỗi (do ký tự lạ, lỗi suy luận mô hình...),
-            // tự động chuyển sang đọc mẫu câu chuẩn bỏ lời nhắn
-            if ((pyResult.status !== 0 || !fs.existsSync(outputFilePath)) && hasValidMessage) {
-                try {
-                    if (fs.existsSync(outputFilePath)) fs.unlinkSync(outputFilePath);
-                } catch (_) {}
-                const safeFallbackText = textWithoutMsg.replace(/["\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
-                console.warn(`[VieNeu-TTS] Lỗi khi sinh giọng có lời nhắn. Tự động thử lại bằng VieNeu với mẫu câu bỏ lời nhắn: "${safeFallbackText}"`);
-
-                pyResult = await runPythonTts(safeFallbackText, outputFilePath, vieneuVoice, 20000);
-            }
-            
-            if (pyResult.status === 0 && fs.existsSync(outputFilePath)) {
-                console.log(`[VieNeu-TTS] Tạo thành công! File: ${fileName}`);
-                donationInfo.local_tts_url = `assets/${fileName}`;
-            } else {
-                console.error(`[VieNeu-TTS] Không thể sinh âm thanh VieNeu (mã lỗi ${pyResult.status}):`, pyResult.stderr || pyResult.stdout || pyResult.error?.message);
-            }
-        } catch (err) {
-            console.error('[VieNeu-TTS] Ngoại lệ khi gọi sinh giọng đọc:', err.message);
-        }
+    // Sinh giọng đọc AI Text-To-Speech (VieNeu-TTS) bất đồng bộ
+    const ttsUrl = await generateDonationTts(donationInfo, alertConfig);
+    if (ttsUrl) {
+        donationInfo.local_tts_url = ttsUrl;
     }
 
     console.log(`[Webhook] Phân tích số tiền: ${donationInfo.amount}đ, Tin nhắn: "${donationInfo.description}"`);
@@ -547,5 +674,9 @@ const handleWebhook = async (req, res) => {
 };
 
 module.exports = {
-    handleWebhook
+    handleWebhook,
+    loadAlertConfig,
+    generateDonationTts,
+    resolveAlertSoundUrl,
+    stopTtsDaemon
 };
