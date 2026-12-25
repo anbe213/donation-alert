@@ -284,7 +284,9 @@ function createAdminRouter(io, lifecycle = {}) {
                 description: message,
                 transaction_date: new Date().toISOString(),
                 rain_item: rainItem,
-                rain_density: alertConfig.rainDensity ?? 1
+                rain_density: alertConfig.rainDensity ?? 1,
+                alert_sound_volume: alertConfig.alertSoundVolume,
+                tts_volume: alertConfig.ttsVolume
             };
 
             const alertSoundUrl = webhookController.resolveAlertSoundUrl(alertConfig);

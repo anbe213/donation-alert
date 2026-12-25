@@ -182,10 +182,17 @@ function playNextAlert() {
     }, MIN_DISPLAY_TIME);
 
     // Điều kiện 2: Flow âm thanh: Phát sound báo donate trước -> sau đó đọc giọng VieNeu-TTS
+    const clampVolume = (val, fallback = 1) => {
+        if (val === undefined || val === null || String(val).trim() === '') return fallback;
+        const n = Number(val);
+        return Number.isNaN(n) ? fallback : Math.min(1, Math.max(0, n));
+    };
+
     const playTtsVoice = () => {
         if (isFinishing) return;
         if (data.local_tts_url) {
             const localAudio = new Audio(data.local_tts_url);
+            localAudio.volume = clampVolume(data.tts_volume, 1);
             currentTtsAudio = localAudio;
 
             localAudio.onended = () => {
@@ -216,6 +223,7 @@ function playNextAlert() {
 
     if (data.alert_sound_url) {
         const chimeAudio = new Audio(data.alert_sound_url);
+        chimeAudio.volume = clampVolume(data.alert_sound_volume, 1);
         currentAlertAudio = chimeAudio;
 
         let ttsStarted = false;

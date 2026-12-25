@@ -193,6 +193,17 @@
                             <input type="text" id="alert-sound-file" placeholder="assets/donate_sound.wav">
                         </div>
 
+                        <div class="form-row-2" style="align-items: end;">
+                            <div class="field">
+                                <label style="display: flex; justify-content: space-between; white-space: nowrap;"><span>Chuông donate</span><strong id="alert-sound-vol-val">100%</strong></label>
+                                <input type="range" id="alert-sound-volume" min="0" max="1" step="0.05" value="1">
+                            </div>
+                            <div class="field">
+                                <label style="display: flex; justify-content: space-between; white-space: nowrap;"><span>Giọng VieNeu</span><strong id="alert-tts-vol-val">100%</strong></label>
+                                <input type="range" id="alert-tts-volume" min="0" max="1" step="0.05" value="1">
+                            </div>
+                        </div>
+
                         <div class="field">
                             <label>Tên giọng đọc VieNeu-TTS</label>
                             <input type="text" id="alert-vieneu-voice" list="voice-presets" placeholder="VD: Ngọc Trân">

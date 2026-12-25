@@ -188,7 +188,14 @@ async function loadAlertConfig() {
     document.getElementById('alert-enable-ai').checked = Boolean(cfg.enable_ai_parsing);
     document.getElementById('alert-enable-sound').checked = cfg.enable_alert_sound !== false;
     document.getElementById('alert-sound-file').value = cfg.alert_sound_file || 'assets/donate_sound.wav';
+    const soundVol = cfg.alert_sound_volume !== undefined && cfg.alert_sound_volume !== null ? Number(cfg.alert_sound_volume) : 1;
+    document.getElementById('alert-sound-volume').value = soundVol;
+    document.getElementById('alert-sound-vol-val').textContent = `${Math.round(soundVol * 100)}%`;
+
     document.getElementById('alert-enable-vieneu').checked = cfg.enable_vieneu_tts !== false;
+    const ttsVol = cfg.tts_volume !== undefined && cfg.tts_volume !== null ? Number(cfg.tts_volume) : 1;
+    document.getElementById('alert-tts-volume').value = ttsVol;
+    document.getElementById('alert-tts-vol-val').textContent = `${Math.round(ttsVol * 100)}%`;
     document.getElementById('alert-show-log').checked = cfg.showLog !== false;
     document.getElementById('alert-vieneu-voice').value = cfg.vieneu_voice || 'Ngọc Trân';
     document.getElementById('alert-tts-vi').value = cfg.tts_vietnamese || '';
@@ -466,6 +473,12 @@ async function loadEnvConfig() {
 }
 
 // ===== Range Sliders live labels =====
+document.getElementById('alert-sound-volume').addEventListener('input', (e) => {
+    document.getElementById('alert-sound-vol-val').textContent = `${Math.round(Number(e.target.value) * 100)}%`;
+});
+document.getElementById('alert-tts-volume').addEventListener('input', (e) => {
+    document.getElementById('alert-tts-vol-val').textContent = `${Math.round(Number(e.target.value) * 100)}%`;
+});
 document.getElementById('alert-rain-density').addEventListener('input', (e) => {
     document.getElementById('alert-density-val').textContent = e.target.value;
 });
@@ -551,7 +564,9 @@ document.getElementById('btn-save-alert').addEventListener('click', async () => 
             enable_ai_parsing: document.getElementById('alert-enable-ai').checked,
             enable_alert_sound: document.getElementById('alert-enable-sound').checked,
             alert_sound_file: document.getElementById('alert-sound-file').value.trim() || 'assets/donate_sound.wav',
+            alert_sound_volume: Number(document.getElementById('alert-sound-volume').value),
             enable_vieneu_tts: document.getElementById('alert-enable-vieneu').checked,
+            tts_volume: Number(document.getElementById('alert-tts-volume').value),
             vieneu_voice: document.getElementById('alert-vieneu-voice').value.trim() || 'Ngọc Trân',
             tts_vietnamese: document.getElementById('alert-tts-vi').value,
             tts_english: document.getElementById('alert-tts-en').value,

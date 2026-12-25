@@ -26,8 +26,10 @@ const loadAlertConfig = () => {
         ttsEnTemplate: "{name} sent you {amount} with message {message}",
         enableVieneu: true,
         vieneuVoice: "Ngọc Trân",
+        ttsVolume: 1,
         enableAlertSound: true,
         alertSoundFile: "assets/donate_sound.wav",
+        alertSoundVolume: 1,
         rainDensity: 1,
         rainTiers: { tier1_min: 0, tier2_min: 20000, tier3_min: 50000, tier4_min: 100000 }
     };
@@ -42,8 +44,14 @@ const loadAlertConfig = () => {
         if (configData.tts_english) config.ttsEnTemplate = configData.tts_english;
         if (configData.enable_vieneu_tts !== undefined) config.enableVieneu = configData.enable_vieneu_tts;
         if (configData.vieneu_voice) config.vieneuVoice = configData.vieneu_voice;
+        if (configData.tts_volume !== undefined && configData.tts_volume !== null && !Number.isNaN(Number(configData.tts_volume))) {
+            config.ttsVolume = Math.min(1, Math.max(0, Number(configData.tts_volume)));
+        }
         if (configData.enable_alert_sound !== undefined) config.enableAlertSound = configData.enable_alert_sound;
         if (configData.alert_sound_file) config.alertSoundFile = configData.alert_sound_file;
+        if (configData.alert_sound_volume !== undefined && configData.alert_sound_volume !== null && !Number.isNaN(Number(configData.alert_sound_volume))) {
+            config.alertSoundVolume = Math.min(1, Math.max(0, Number(configData.alert_sound_volume)));
+        }
         if (configData.rain_density !== undefined) config.rainDensity = configData.rain_density;
         if (configData.rain_tiers) config.rainTiers = configData.rain_tiers;
         if (configData.enable_ai_parsing !== undefined) config.enableAiParsing = configData.enable_ai_parsing;
@@ -491,7 +499,9 @@ Description: ${JSON.stringify(String(desc))}`;
     donationInfo.rain_item = rainItem;
     donationInfo.rain_density = rainDensity;
 
-    // Gắn âm thanh báo donate đầu vào (nếu có file .wav)
+    // Gắn âm thanh báo donate đầu vào & âm lượng riêng biệt
+    donationInfo.alert_sound_volume = alertConfig.alertSoundVolume;
+    donationInfo.tts_volume = alertConfig.ttsVolume;
     const alertSoundUrl = resolveAlertSoundUrl(alertConfig);
     if (alertSoundUrl) {
         donationInfo.alert_sound_url = alertSoundUrl;
