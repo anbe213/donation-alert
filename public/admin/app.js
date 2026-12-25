@@ -857,7 +857,10 @@ document.getElementById('btn-test-ai').addEventListener('click', async () => {
         });
         const r = res.result || {};
         resEl.style.color = '#4ade80';
-        resEl.textContent = `✅ Nguồn: ${r.provider || 'unknown'} (${r.model || '-'}) • ${res.elapsedMs}ms\n👤 Người gửi: ${r.senderName}\n💬 Lời nhắn:  ${r.message}`;
+        const warnLine = Array.isArray(r.fallbackErrors) && r.fallbackErrors.length > 0
+            ? `\n⚠️ Lý do fallback: ${r.fallbackErrors.join(' | ')}`
+            : '';
+        resEl.textContent = `✅ Nguồn: ${r.provider || 'unknown'} (${r.model || '-'}) • ${res.elapsedMs}ms\n👤 Người gửi: ${r.senderName}\n💬 Lời nhắn:  ${r.message}${warnLine}`;
     } catch (err) {
         resEl.style.color = '#f87171';
         resEl.textContent = `❌ Lỗi Test AI: ${err.message}`;

@@ -2,12 +2,12 @@
 // Hỗ trợ đa nhà cung cấp (Google Gemini, Groq, OpenAI) kèm tự động fallback chéo & chống Prompt Injection
 
 const DEFAULT_MODELS = {
-    gemini: 'gemini-2.5-flash',
+    gemini: 'gemini-3.5-flash-lite',
     groq: 'llama-3.3-70b-versatile',
     openai: 'gpt-5.4-mini'
 };
 
-// Trích xuất JSON an toàn từ phản hồi LLM (xử lý thẻ <think>...</think>, markdown fence, text thừa)
+// Trích xuất JSON an toàn từ phản hồi LLM (xử lý thẻ <think>...</think>, markdown fence, mảng 1 phần tử)
 function parseAiJsonResponse(rawText) {
     if (!rawText || typeof rawText !== 'string') {
         throw new Error('Phản hồi AI rỗng');
@@ -20,13 +20,15 @@ function parseAiJsonResponse(rawText) {
         .replace(/```/g, '')
         .trim();
 
+    const unwrap = (val) => (Array.isArray(val) && val.length > 0 && typeof val[0] === 'object' ? val[0] : val);
+
     try {
-        return JSON.parse(cleaned);
+        return unwrap(JSON.parse(cleaned));
     } catch (_) {
         const firstBrace = cleaned.indexOf('{');
         const lastBrace = cleaned.lastIndexOf('}');
         if (firstBrace !== -1 && lastBrace > firstBrace) {
-            return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+            return unwrap(JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)));
         }
         throw new Error(`Không tìm thấy JSON hợp lệ trong phản hồi AI: "${cleaned.slice(0, 160)}"`);
     }
@@ -182,28 +184,46 @@ function getOrderedProviders() {
 
 async function callGemini(cfg, systemPrompt, userMessage) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const isGemini3Plus = /^gemini-(?:3|4)/i.test(cfg.model);
+    const generationConfig = {
+        maxOutputTokens: 1024,
+        responseMimeType: 'application/json',
+        responseSchema: {
+            type: 'OBJECT',
+            properties: {
+                sender_name: { type: 'STRING' },
+                message: { type: 'STRING' }
+            },
+            required: ['sender_name', 'message']
+        }
+    };
+    if (isGemini3Plus) {
+        // Gemini 3.5+/3.8 không cho truyền temperature và yêu cầu thinkingLevel là low/medium/high
+        generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+    } else {
+        generationConfig.temperature = 0.1;
+    }
+
     const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userMessage }] }],
-            generationConfig: {
-                temperature: 0.1,
-                maxOutputTokens: 220,
-                responseMimeType: 'application/json'
-            }
+            generationConfig
         }),
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(12000)
     });
 
     if (!response.ok) {
         const errBody = await response.text().catch(() => '');
-        throw new Error(`Gemini HTTP ${response.status}${errBody ? ` - ${errBody.slice(0, 200)}` : ''}`);
+        throw new Error(`Gemini HTTP ${response.status}${errBody ? ` - ${errBody.slice(0, 260)}` : ''}`);
     }
 
     const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    // Bỏ qua thought parts (nếu có), chỉ lấy phần text trả lời JSON
+    const text = parts.filter((p) => !p.thought).map((p) => p.text || '').join('');
     return parseAiJsonResponse(text);
 }
 
@@ -278,6 +298,7 @@ async function extractDonationInfo(desc, receiverName = '', enableAiParsing = tr
 
     const systemPrompt = buildSystemPrompt(receiverName);
     const userMessage = buildUserMessage(desc);
+    const fallbackErrors = [];
 
     for (const provider of providers) {
         const cfg = getProviderConfig(provider);
@@ -288,11 +309,12 @@ async function extractDonationInfo(desc, receiverName = '', enableAiParsing = tr
                 const { result, model } = await invokeProvider(provider, systemPrompt, userMessage);
                 const sanitized = sanitizeAiOutput(result, desc);
                 console.log(`[AI Parsing] ✅ Thành công (${provider}/${model}):`, sanitized);
-                return { ...sanitized, provider, model };
+                return { ...sanitized, provider, model, fallbackErrors };
             } catch (e) {
                 console.error(`[AI Parsing] Lỗi ${provider.toUpperCase()} lần ${attempt}/${maxAttempts}:`, e.message);
-                // Nếu gặp 429 hết quota / 401 sai key thì chuyển ngay sang provider dự phòng thay vì chờ retry
-                if (/HTTP (401|403|429)/.test(e.message)) {
+                fallbackErrors.push(`${provider}: ${e.message}`);
+                // Nếu gặp 400/401/403/404/429 thì chuyển ngay sang provider dự phòng thay vì chờ retry
+                if (/HTTP (400|401|403|404|429)/.test(e.message)) {
                     break;
                 }
                 if (attempt < maxAttempts) {
@@ -303,7 +325,7 @@ async function extractDonationInfo(desc, receiverName = '', enableAiParsing = tr
     }
 
     console.warn('[AI Parsing] Tất cả nhà cung cấp AI đều lỗi, tự động Fallback về Regex.');
-    return extractMessageAndSenderFallback(desc);
+    return { ...extractMessageAndSenderFallback(desc), fallbackErrors };
 }
 
 // Kiểm tra kết nối AI chính khi bấm START
