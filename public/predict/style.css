@@ -1,0 +1,448 @@
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@600;700;800&family=Lora:wght@600;700&family=Roboto:wght@600;700;800&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: transparent;
+    overflow: hidden;
+    font-family: 'EB Garamond', 'Lora', 'Georgia', serif;
+    color: #fef3c7;
+}
+
+#predict-stage {
+    position: absolute;
+    bottom: 24px;
+    right: 28px;
+    width: 560px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    pointer-events: none;
+}
+
+/* =========================================
+   1. THANH THÔNG BÁO !DEMON PHÍA TRÊN (Hàng đợi tối thiểu 5s)
+   ========================================= */
+#demon-toast {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 7px 16px;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.04) 0px,
+            rgba(255, 215, 110, 0.04) 2px,
+            transparent 2px,
+            transparent 10px
+        ),
+        linear-gradient(180deg, #521010 0%, #2d0606 60%, #1a0303 100%);
+    border: 2.5px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 999px;
+    box-shadow:
+        inset 0 0 0 1.5px #4a0a0a,
+        0 6px 18px rgba(0, 0, 0, 0.85),
+        0 0 16px rgba(212, 160, 48, 0.35);
+    font-size: 18px;
+    font-weight: 700;
+    text-shadow: 0 2px 4px #000;
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#demon-toast.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+#demon-toast-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid #facc15;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.demon-toast-icon {
+    font-size: 17px;
+    flex-shrink: 0;
+}
+
+#demon-toast-name {
+    color: #fef08a;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.demon-toast-sep {
+    color: #e7d3a8;
+    font-weight: 600;
+    font-size: 16px;
+}
+
+#demon-toast-val {
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: #fef08a;
+    background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
+    border: 1.5px solid #eab308;
+    border-radius: 999px;
+    padding: 2px 11px;
+    white-space: nowrap;
+}
+
+/* =========================================
+   2. BANNER PHÁT THƯỞNG 2 PHÚT
+   ========================================= */
+#giveaway-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 18px;
+    background:
+        linear-gradient(90deg, #78350f 0%, #b45309 48%, #78350f 100%);
+    border: 2.5px solid #fde047;
+    border-bottom-color: #92400e;
+    border-radius: 10px;
+    box-shadow:
+        inset 0 0 12px rgba(254, 240, 138, 0.3),
+        0 6px 20px rgba(0, 0, 0, 0.85),
+        0 0 18px rgba(250, 204, 21, 0.45);
+    font-size: 18px;
+    font-weight: 800;
+    color: #fef9c3;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    animation: giveawayPulse 2.2s ease-in-out infinite alternate;
+}
+
+#giveaway-banner.visible {
+    display: flex;
+}
+
+@keyframes giveawayPulse {
+    0% { box-shadow: inset 0 0 10px rgba(254, 240, 138, 0.25), 0 6px 20px rgba(0, 0, 0, 0.85), 0 0 12px rgba(250, 204, 21, 0.35); }
+    100% { box-shadow: inset 0 0 16px rgba(254, 240, 138, 0.5), 0 6px 22px rgba(0, 0, 0, 0.9), 0 0 24px rgba(250, 204, 21, 0.75); }
+}
+
+.giveaway-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+#giveaway-text {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#giveaway-timer {
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 16px;
+    font-weight: 800;
+    background: rgba(24, 6, 6, 0.75);
+    border: 1.5px solid #fef08a;
+    color: #fef08a;
+    border-radius: 7px;
+    padding: 2px 10px;
+    flex-shrink: 0;
+}
+
+/* =========================================
+   3. BẢNG PREDICT CHÍNH (PHONG CÁCH HoMM3)
+   ========================================= */
+#predict-card {
+    position: relative;
+    padding: 15px 20px 13px;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.045) 0px,
+            rgba(255, 215, 110, 0.045) 2px,
+            transparent 2px,
+            transparent 11px
+        ),
+        radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.16) 0%, transparent 60%),
+        linear-gradient(180deg, #631111 0%, #3d0808 55%, #230404 100%);
+    border: 3.5px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 12px;
+    box-shadow:
+        inset 0 0 0 2px #4a0a0a,
+        inset 0 0 0 3.5px rgba(250, 204, 21, 0.5),
+        inset 0 0 26px rgba(0, 0, 0, 0.55),
+        0 10px 28px rgba(0, 0, 0, 0.9),
+        0 0 22px rgba(212, 160, 48, 0.3);
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+    transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    display: none;
+}
+
+#predict-card.mounted {
+    display: block;
+}
+
+#predict-card.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+/* 4 đinh tán góc vàng kiểu HoMM3 */
+#predict-card::before,
+#predict-card::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 8px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 4px 50%, #fef08a 0 2.5px, #92400e 3.2px, transparent 3.6px),
+        radial-gradient(circle at calc(100% - 4px) 50%, #fef08a 0 2.5px, #92400e 3.2px, transparent 3.6px);
+}
+#predict-card::before { top: 4px; }
+#predict-card::after { bottom: 4px; }
+
+.predict-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 11px;
+}
+
+.predict-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.predict-crest {
+    font-size: 20px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+}
+
+#predict-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #fef3c7;
+    letter-spacing: 0.4px;
+    text-shadow:
+        1px 1px 0 #2b0707,
+        2px 2px 6px rgba(0, 0, 0, 0.95),
+        0 0 10px rgba(217, 119, 6, 0.55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#predict-status-pill {
+    flex-shrink: 0;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    padding: 4px 11px;
+    border-radius: 7px;
+    border: 1.5px solid #eab308;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+#predict-status-pill.status-open {
+    background: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
+    color: #dcfce7;
+    border-color: #86efac;
+}
+
+#predict-status-pill.status-locked {
+    background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+    color: #fef3c7;
+    border-color: #fde047;
+}
+
+#predict-status-pill.status-resolved {
+    background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
+    color: #fef08a;
+    border-color: #fde047;
+}
+
+#predict-status-pill.status-cancelled {
+    background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+    color: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+/* Thanh chia tỷ lệ % */
+.predict-split-bar {
+    display: flex;
+    width: 100%;
+    height: 24px;
+    border-radius: 7px;
+    overflow: hidden;
+    border: 2px solid #d4a030;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.7);
+    margin-bottom: 12px;
+    background: #1a0404;
+}
+
+#bar-fill-a,
+#bar-fill-b {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 3px #000;
+    transition: width 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+#bar-fill-a {
+    justify-content: flex-start;
+    padding-left: 10px;
+    background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 100%);
+    border-right: 1px solid rgba(254, 240, 138, 0.75);
+}
+
+#bar-fill-b {
+    justify-content: flex-end;
+    padding-right: 10px;
+    background: linear-gradient(90deg, #ef4444 0%, #991b1b 100%);
+}
+
+/* 2 Cột A / B */
+.predict-sides {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.side-box {
+    background: rgba(16, 4, 4, 0.62);
+    border: 2px solid rgba(212, 160, 48, 0.45);
+    border-radius: 9px;
+    padding: 9px 11px;
+    transition: all 0.3s ease;
+}
+
+.side-box.side-a {
+    border-left: 4px solid #3b82f6;
+}
+
+.side-box.side-b {
+    border-left: 4px solid #ef4444;
+}
+
+.side-box.winner {
+    background: rgba(180, 120, 12, 0.25);
+    border-color: #fde047;
+    box-shadow: 0 0 18px rgba(250, 204, 21, 0.6), inset 0 0 12px rgba(254, 240, 138, 0.25);
+}
+
+.side-box.loser {
+    opacity: 0.48;
+}
+
+.side-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 6px;
+}
+
+.side-key {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    border: 1.5px solid rgba(254, 240, 138, 0.8);
+}
+
+.key-a { background: linear-gradient(180deg, #2563eb, #1e3a8a); }
+.key-b { background: linear-gradient(180deg, #dc2626, #7f1d1d); }
+
+.side-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 19px;
+    font-weight: 800;
+    color: #fef3c7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px #000;
+}
+
+.side-rate {
+    flex-shrink: 0;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    color: #fef08a;
+}
+
+.side-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e5d5b5;
+}
+
+/* Chân bảng */
+.predict-footer {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(250, 204, 21, 0.28);
+    text-align: center;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f3e0b5;
+    text-shadow: 0 1px 3px #000;
+}
+
+.predict-footer strong {
+    color: #fef08a;
+}

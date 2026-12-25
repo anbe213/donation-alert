@@ -1,4 +1,5 @@
 const likeService = require('./youtubeLikeService');
+const predictService = require('./predictService');
 
 const MAX_SEEN_IDS = 2000;
 
@@ -94,6 +95,21 @@ async function initChatSession(videoId) {
     return true;
 }
 
+function extractMessageText(renderer) {
+    const runs = renderer?.message?.runs;
+    if (!Array.isArray(runs)) return '';
+    return runs
+        .map((r) => {
+            if (typeof r.text === 'string') return r.text;
+            if (r.emoji && Array.isArray(r.emoji.shortcuts) && r.emoji.shortcuts.length > 0) {
+                return r.emoji.shortcuts[0];
+            }
+            return '';
+        })
+        .join('')
+        .trim();
+}
+
 function processChatActions(actions, io) {
     if (!Array.isArray(actions) || actions.length === 0) return;
 
@@ -116,13 +132,21 @@ function processChatActions(actions, io) {
             }
         }
 
-        if (!hasYouTubeRank1Badge(renderer)) continue;
-
         const name = renderer.authorName?.simpleText || '';
-        if (!name) continue;
-
         const thumbs = renderer.authorPhoto?.thumbnails || [];
         const avatar = thumbs.length > 0 ? thumbs[thumbs.length - 1].url : '';
+        const channelId = renderer.authorExternalChannelId || name;
+        const text = extractMessageText(renderer);
+
+        // 1. Chuyển toàn bộ tin nhắn chat sang hệ thống Demon Points & Predict
+        if (channelId && name) {
+            predictService
+                .handleChatMessage({ channelId, name, avatar, text }, io)
+                .catch((err) => console.warn('[Predict] Lỗi xử lý tin nhắn chat:', err.message));
+        }
+
+        // 2. Đồng bộ Top #1 bảng xếp hạng chính chủ của YouTube Live Chat
+        if (!name || !hasYouTubeRank1Badge(renderer)) continue;
 
         if (!currentTop1 || currentTop1.name !== name || currentTop1.avatar !== avatar) {
             currentTop1 = { name, avatar, source: 'youtube_rank1' };

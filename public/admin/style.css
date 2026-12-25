@@ -241,6 +241,7 @@ code {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
     margin-bottom: 14px;
 }
 
@@ -612,6 +613,62 @@ input[type="range"] {
     font-size: 12px;
     color: var(--muted);
     line-height: 1.45;
+}
+
+/* Predict Leaderboard */
+.leaderboard-wrap {
+    max-height: 260px;
+    overflow-y: auto;
+    border: 1px solid var(--card-border);
+    border-radius: 9px;
+    background: var(--input-bg);
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(37, 49, 77, 0.55);
+    text-align: left;
+}
+
+.leaderboard-table th {
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+}
+
+.leaderboard-table tr:last-child td {
+    border-bottom: none;
+}
+
+.lb-demon-val {
+    font-weight: 700;
+    color: #fbbf24;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.lb-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-wrap: nowrap;
+}
+
+.lb-adjust-input {
+    width: 78px !important;
+    padding: 5px 7px !important;
+    font-size: 12px !important;
+    text-align: center;
 }
 
 /* Console Log */

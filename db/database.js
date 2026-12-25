@@ -32,6 +32,44 @@ db.serialize(() => {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     `);
+
+    // Bảng điểm Demon của viewer theo YouTube channel_id
+    db.run(`
+        CREATE TABLE IF NOT EXISTS viewer_points (
+            channel_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            avatar TEXT DEFAULT '',
+            demon INTEGER NOT NULL DEFAULT 20,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    // Bảng kèo Predict
+    db.run(`
+        CREATE TABLE IF NOT EXISTS predictions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            option_a TEXT NOT NULL,
+            option_b TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            winner TEXT DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            resolved_at DATETIME DEFAULT NULL
+        )
+    `);
+
+    // Bảng lịch sử farm trong từng kèo Predict
+    db.run(`
+        CREATE TABLE IF NOT EXISTS prediction_bets (
+            prediction_id INTEGER NOT NULL,
+            channel_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            side TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (prediction_id, channel_id)
+        )
+    `);
 });
 
 /**
@@ -100,9 +138,243 @@ const saveDonation = (data) => {
     });
 };
 
+// ===== Demon Points & Predict Helpers =====
+
+const getViewer = (channelId) => {
+    return new Promise((resolve, reject) => {
+        db.get(
+            'SELECT channel_id, name, avatar, demon, updated_at FROM viewer_points WHERE channel_id = ?',
+            [channelId],
+            (err, row) => {
+                if (err) return reject(err);
+                resolve(row || null);
+            }
+        );
+    });
+};
+
+const ensureViewer = (channelId, name, avatar = '', startingDemon = 20) => {
+    return new Promise((resolve, reject) => {
+        const safeName = String(name || channelId).trim() || 'Viewer';
+        const safeAvatar = String(avatar || '').trim();
+        db.run(
+            `INSERT OR IGNORE INTO viewer_points (channel_id, name, avatar, demon)
+             VALUES (?, ?, ?, ?)`,
+            [channelId, safeName, safeAvatar, startingDemon],
+            function(err) {
+                if (err) return reject(err);
+                const isNew = this.changes > 0;
+                if (isNew) {
+                    return resolve({
+                        channel_id: channelId,
+                        name: safeName,
+                        avatar: safeAvatar,
+                        demon: startingDemon,
+                        isNew: true
+                    });
+                }
+                db.run(
+                    `UPDATE viewer_points
+                     SET name = ?,
+                         avatar = CASE WHEN ? <> '' THEN ? ELSE avatar END,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE channel_id = ?`,
+                    [safeName, safeAvatar, safeAvatar, channelId],
+                    (uErr) => {
+                        if (uErr) return reject(uErr);
+                        getViewer(channelId)
+                            .then((row) => resolve({ ...row, isNew: false }))
+                            .catch(reject);
+                    }
+                );
+            }
+        );
+    });
+};
+
+const addViewerDemon = (channelId, delta) => {
+    return new Promise((resolve, reject) => {
+        const amt = Math.trunc(Number(delta) || 0);
+        db.run(
+            `UPDATE viewer_points
+             SET demon = MAX(0, demon + ?),
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE channel_id = ?`,
+            [amt, channelId],
+            function(err) {
+                if (err) return reject(err);
+                getViewer(channelId).then(resolve).catch(reject);
+            }
+        );
+    });
+};
+
+const setViewerDemon = (channelId, amount) => {
+    return new Promise((resolve, reject) => {
+        const amt = Math.max(0, Math.trunc(Number(amount) || 0));
+        db.run(
+            `UPDATE viewer_points
+             SET demon = ?,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE channel_id = ?`,
+            [amt, channelId],
+            function(err) {
+                if (err) return reject(err);
+                getViewer(channelId).then(resolve).catch(reject);
+            }
+        );
+    });
+};
+
+const deductViewerDemonAtomic = (channelId, amount) => {
+    return new Promise((resolve, reject) => {
+        const amt = Math.trunc(Number(amount) || 0);
+        if (amt <= 0) return resolve(false);
+        db.run(
+            `UPDATE viewer_points
+             SET demon = demon - ?,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE channel_id = ? AND demon >= ?`,
+            [amt, channelId, amt],
+            function(err) {
+                if (err) return reject(err);
+                resolve(this.changes > 0);
+            }
+        );
+    });
+};
+
+const getTopViewers = (limit = 20) => {
+    return new Promise((resolve, reject) => {
+        db.all(
+            `SELECT channel_id, name, avatar, demon, updated_at
+             FROM viewer_points
+             ORDER BY demon DESC, updated_at DESC
+             LIMIT ?`,
+            [Math.max(1, Math.min(100, Number(limit) || 20))],
+            (err, rows) => {
+                if (err) return reject(err);
+                resolve(rows || []);
+            }
+        );
+    });
+};
+
+const createPredictionRow = ({ title, optionA, optionB }) => {
+    return new Promise((resolve, reject) => {
+        db.run(
+            `INSERT INTO predictions (title, option_a, option_b, status)
+             VALUES (?, ?, ?, 'open')`,
+            [title, optionA, optionB],
+            function(err) {
+                if (err) return reject(err);
+                resolve({
+                    id: this.lastID,
+                    title,
+                    option_a: optionA,
+                    option_b: optionB,
+                    status: 'open',
+                    winner: null
+                });
+            }
+        );
+    });
+};
+
+const updatePredictionStatus = (id, status, winner = null) => {
+    return new Promise((resolve, reject) => {
+        const isTerminal = status === 'resolved' || status === 'cancelled';
+        const sql = isTerminal
+            ? `UPDATE predictions SET status = ?, winner = ?, resolved_at = CURRENT_TIMESTAMP WHERE id = ?`
+            : `UPDATE predictions SET status = ?, winner = ? WHERE id = ?`;
+        db.run(sql, [status, winner, id], function(err) {
+            if (err) return reject(err);
+            resolve(this.changes > 0);
+        });
+    });
+};
+
+const getActivePredictionRow = () => {
+    return new Promise((resolve, reject) => {
+        db.get(
+            `SELECT id, title, option_a, option_b, status, winner, created_at
+             FROM predictions
+             WHERE status IN ('open', 'locked')
+             ORDER BY id DESC
+             LIMIT 1`,
+            [],
+            (err, row) => {
+                if (err) return reject(err);
+                resolve(row || null);
+            }
+        );
+    });
+};
+
+const getPredictionBets = (predictionId) => {
+    return new Promise((resolve, reject) => {
+        db.all(
+            `SELECT prediction_id, channel_id, name, side, amount
+             FROM prediction_bets
+             WHERE prediction_id = ?`,
+            [predictionId],
+            (err, rows) => {
+                if (err) return reject(err);
+                resolve(rows || []);
+            }
+        );
+    });
+};
+
+const getViewerBet = (predictionId, channelId) => {
+    return new Promise((resolve, reject) => {
+        db.get(
+            `SELECT prediction_id, channel_id, name, side, amount
+             FROM prediction_bets
+             WHERE prediction_id = ? AND channel_id = ?`,
+            [predictionId, channelId],
+            (err, row) => {
+                if (err) return reject(err);
+                resolve(row || null);
+            }
+        );
+    });
+};
+
+const upsertPredictionBet = (predictionId, channelId, name, side, addAmount) => {
+    return new Promise((resolve, reject) => {
+        const amt = Math.trunc(Number(addAmount) || 0);
+        db.run(
+            `INSERT INTO prediction_bets (prediction_id, channel_id, name, side, amount, updated_at)
+             VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT(prediction_id, channel_id) DO UPDATE SET
+                name = excluded.name,
+                amount = prediction_bets.amount + excluded.amount,
+                updated_at = CURRENT_TIMESTAMP`,
+            [predictionId, channelId, name, side, amt],
+            function(err) {
+                if (err) return reject(err);
+                resolve(true);
+            }
+        );
+    });
+};
+
 module.exports = {
     hasEventBeenProcessed,
     markEventAsProcessed,
     tryMarkEventAsProcessed,
-    saveDonation
+    saveDonation,
+    getViewer,
+    ensureViewer,
+    addViewerDemon,
+    setViewerDemon,
+    deductViewerDemonAtomic,
+    getTopViewers,
+    createPredictionRow,
+    updatePredictionStatus,
+    getActivePredictionRow,
+    getPredictionBets,
+    getViewerBet,
+    upsertPredictionBet
 };

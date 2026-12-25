@@ -158,7 +158,8 @@ function renderStatus(status) {
             { name: '🎯 Donation Goal', url: status.widgets.goal },
             { name: '👍 Like Goal', url: status.widgets.like },
             { name: '⏱️ Subathon Countdown', url: status.widgets.countdown },
-            { name: '✨ Decor Màn Hình', url: status.widgets.decor }
+            { name: '✨ Decor Màn Hình', url: status.widgets.decor },
+            { name: '🎲 Predict & Demon', url: status.widgets.predict }
         ];
         list.innerHTML = '';
         items.forEach((item) => {
@@ -940,6 +941,382 @@ socket.on('update_top_chatter', (top1) => {
     renderTopChatterStatus(top1);
 });
 
+// ===== Predict & Demon Points Control Panel =====
+let latestPredictState = null;
+let predictServerOffsetMs = 0;
+
+function formatPredictMMSS(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function renderPredictStateUI(data) {
+    if (!data) return;
+    latestPredictState = data;
+    if (data.serverTime) {
+        predictServerOffsetMs = data.serverTime - Date.now();
+    }
+
+    const pred = data.prediction;
+    const statusEl = document.getElementById('pred-stat-status');
+    const totalEl = document.getElementById('pred-stat-total');
+    const aEl = document.getElementById('pred-stat-a');
+    const bEl = document.getElementById('pred-stat-b');
+
+    if (statusEl && totalEl && aEl && bEl) {
+        if (!pred) {
+            statusEl.textContent = 'Chưa có kèo';
+            statusEl.style.color = '#8fa0be';
+            totalEl.textContent = '0 demon';
+            aEl.textContent = '0 demon • 0 người (—)';
+            bEl.textContent = '0 demon • 0 người (—)';
+        } else {
+            const nowServer = Date.now() + predictServerOffsetMs;
+            if (pred.status === 'open') {
+                const remain = pred.locksAt && pred.locksAt > nowServer
+                    ? ` (${formatPredictMMSS(pred.locksAt - nowServer)})`
+                    : '';
+                statusEl.textContent = `ĐANG MỞ${remain}`;
+                statusEl.style.color = '#4ade80';
+            } else if (pred.status === 'locked') {
+                statusEl.textContent = '🔒 ĐÃ KHÓA SIDEZONE';
+                statusEl.style.color = '#fbbf24';
+            } else if (pred.status === 'resolved') {
+                statusEl.textContent = `🏆 ĐÃ FARM XONG (Bên ${pred.winner})`;
+                statusEl.style.color = '#60a5fa';
+            } else {
+                statusEl.textContent = '↩️ ĐÃ HỦY';
+                statusEl.style.color = '#94a3b8';
+            }
+
+            totalEl.textContent = `${Number(pred.totalPool || 0).toLocaleString('vi-VN')} demon`;
+            const rateA = pred.rateA > 0 ? `x${Number(pred.rateA).toFixed(2)}` : '—';
+            const rateB = pred.rateB > 0 ? `x${Number(pred.rateB).toFixed(2)}` : '—';
+            aEl.textContent = `${Number(pred.poolA || 0).toLocaleString('vi-VN')} demon • ${pred.countA || 0} người (${rateA})`;
+            bEl.textContent = `${Number(pred.poolB || 0).toLocaleString('vi-VN')} demon • ${pred.countB || 0} người (${rateB})`;
+        }
+    }
+
+    const isActive = pred && (pred.status === 'open' || pred.status === 'locked');
+    const btnCreate = document.getElementById('btn-pred-create');
+    const btnLock = document.getElementById('btn-pred-lock');
+    const btnWinA = document.getElementById('btn-pred-win-a');
+    const btnWinB = document.getElementById('btn-pred-win-b');
+    const btnCancel = document.getElementById('btn-pred-cancel');
+    if (btnCreate) btnCreate.disabled = Boolean(isActive);
+    if (btnLock) btnLock.disabled = !pred || pred.status !== 'open';
+    if (btnWinA) btnWinA.disabled = !isActive;
+    if (btnWinB) btnWinB.disabled = !isActive;
+    if (btnCancel) btnCancel.disabled = !isActive;
+
+    renderPredictGiveawayUI();
+
+    if (data.settings) {
+        const s = data.settings;
+        const showEl = document.getElementById('pred-locked-show');
+        const intEl = document.getElementById('pred-locked-interval');
+        const resEl = document.getElementById('pred-result-display');
+        if (showEl && document.activeElement !== showEl) showEl.value = s.locked_show_seconds ?? 10;
+        if (intEl && document.activeElement !== intEl) intEl.value = s.locked_interval_seconds ?? 30;
+        if (resEl && document.activeElement !== resEl) resEl.value = s.result_display_seconds ?? 60;
+    }
+
+    if (Array.isArray(data.leaderboard)) {
+        renderPredictLeaderboard(data.leaderboard);
+    }
+}
+
+function renderPredictGiveawayUI() {
+    const el = document.getElementById('pred-giveaway-status');
+    if (!el) return;
+    const g = latestPredictState?.giveaway;
+    const nowServer = Date.now() + predictServerOffsetMs;
+    if (!g || !g.active || !g.endsAt || g.endsAt <= nowServer) {
+        el.style.color = '#8fa0be';
+        el.textContent = 'Hiện không có đợt phát thưởng nào đang chạy.';
+        return;
+    }
+    el.style.color = '#4ade80';
+    el.textContent = `🎁 ĐANG PHÁT +${Number(g.amount).toLocaleString('vi-VN')} demon • Còn ${formatPredictMMSS(g.endsAt - nowServer)} • Đã nhận: ${g.claimedCount || 0} người`;
+}
+
+async function adjustViewerDemonUI(channelId, payload) {
+    try {
+        const res = await apiJson('/api/admin/predict/viewer/adjust', {
+            method: 'POST',
+            body: JSON.stringify({ channelId, ...payload })
+        });
+        if (res.data) renderPredictStateUI(res.data);
+        if (res.viewer) {
+            showToast(`Đã cập nhật ${res.viewer.name}: ${Number(res.viewer.demon).toLocaleString('vi-VN')} demon!`);
+        }
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+function renderPredictLeaderboard(rows) {
+    const tbody = document.getElementById('pred-leaderboard-body');
+    if (!tbody) return;
+    const query = (document.getElementById('pred-lb-search')?.value || '').trim().toLowerCase();
+    const list = Array.isArray(rows) ? rows : [];
+    const filtered = query
+        ? list.filter((r) => String(r.name || r.channel_id || '').toLowerCase().includes(query))
+        : list;
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="muted" style="text-align: center; padding: 14px;">Không có dữ liệu viewer phù hợp.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = '';
+    filtered.forEach((row) => {
+        const origIdx = list.indexOf(row);
+        const tr = document.createElement('tr');
+
+        const tdRank = document.createElement('td');
+        tdRank.textContent = origIdx === 0 ? '🥇 1' : origIdx === 1 ? '🥈 2' : origIdx === 2 ? '🥉 3' : String(origIdx + 1);
+
+        const tdName = document.createElement('td');
+        tdName.textContent = row.name || row.channel_id;
+
+        const tdVal = document.createElement('td');
+        tdVal.className = 'lb-demon-val';
+        tdVal.textContent = `${Number(row.demon || 0).toLocaleString('vi-VN')} demon`;
+
+        const tdAct = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'lb-actions';
+
+        const btnMinus = document.createElement('button');
+        btnMinus.type = 'button';
+        btnMinus.className = 'btn btn-sm btn-ghost';
+        btnMinus.textContent = '-10';
+        btnMinus.addEventListener('click', () => adjustViewerDemonUI(row.channel_id, { delta: -10 }));
+
+        const btnPlus = document.createElement('button');
+        btnPlus.type = 'button';
+        btnPlus.className = 'btn btn-sm btn-ghost';
+        btnPlus.textContent = '+10';
+        btnPlus.addEventListener('click', () => adjustViewerDemonUI(row.channel_id, { delta: 10 }));
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.className = 'lb-adjust-input';
+        input.placeholder = '± số';
+        input.title = 'Nhập số dương để cộng, số âm để trừ, hoặc bấm Đặt để gán trực tiếp';
+
+        const btnApply = document.createElement('button');
+        btnApply.type = 'button';
+        btnApply.className = 'btn btn-sm btn-secondary';
+        btnApply.textContent = '+/-';
+        btnApply.title = 'Cộng hoặc trừ số đã nhập';
+        btnApply.addEventListener('click', () => {
+            const val = parseInt(input.value, 10);
+            if (!val) {
+                showToast('Nhập số khác 0 (VD: 50 hoặc -20)', 'error');
+                return;
+            }
+            adjustViewerDemonUI(row.channel_id, { delta: val });
+        });
+
+        const btnSet = document.createElement('button');
+        btnSet.type = 'button';
+        btnSet.className = 'btn btn-sm btn-primary';
+        btnSet.textContent = 'Đặt';
+        btnSet.title = 'Đặt chính xác số demon bằng giá trị đã nhập';
+        btnSet.addEventListener('click', () => {
+            if (input.value === '') {
+                showToast('Nhập số demon muốn đặt (VD: 100)', 'error');
+                return;
+            }
+            adjustViewerDemonUI(row.channel_id, { setAmount: Math.max(0, parseInt(input.value, 10) || 0) });
+        });
+
+        wrap.append(btnMinus, btnPlus, input, btnApply, btnSet);
+        tdAct.appendChild(wrap);
+        tr.append(tdRank, tdName, tdVal, tdAct);
+        tbody.appendChild(tr);
+    });
+}
+
+async function loadPredictState() {
+    try {
+        const res = await apiJson('/api/admin/predict/state');
+        if (res.data) renderPredictStateUI(res.data);
+    } catch (_) {}
+}
+
+setInterval(() => {
+    if (!latestPredictState) return;
+    renderPredictGiveawayUI();
+    if (latestPredictState.prediction && latestPredictState.prediction.status === 'open') {
+        renderPredictStateUI(latestPredictState);
+    }
+}, 1000);
+
+socket.on('update_predict', (state) => {
+    renderPredictStateUI({
+        ...state,
+        leaderboard: latestPredictState?.leaderboard
+    });
+});
+
+document.getElementById('btn-open-predict')?.addEventListener('click', () => {
+    const url = currentStatus?.widgets?.predict || '/predict/index.html';
+    window.open(url, '_blank');
+});
+
+document.getElementById('btn-pred-create')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/create', {
+            method: 'POST',
+            body: JSON.stringify({
+                title: document.getElementById('pred-title').value.trim(),
+                optionA: document.getElementById('pred-opt-a').value.trim(),
+                optionB: document.getElementById('pred-opt-b').value.trim(),
+                durationSeconds: Number(document.getElementById('pred-duration').value) || 0
+            })
+        });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast('Đã mở kèo Predict lên OBS!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-lock')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/lock', { method: 'POST' });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast('Đã khóa Sidezone!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-win-a')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'A' }) });
+        if (res.data) renderPredictStateUI(res.data);
+        showToast('Đã chốt kết quả: Bên A thắng & trả thưởng!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-win-b')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'B' }) });
+        if (res.data) renderPredictStateUI(res.data);
+        showToast('Đã chốt kết quả: Bên B thắng & trả thưởng!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-cancel')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/cancel', { method: 'POST' });
+        if (res.data) renderPredictStateUI(res.data);
+        showToast('Đã hủy kèo và hoàn điểm cho tất cả viewer!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-hide')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/hide', { method: 'POST' });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast('Đã ẩn bảng Predict trên OBS.');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-giveaway')?.addEventListener('click', async () => {
+    try {
+        const amount = Number(document.getElementById('pred-giveaway-amount').value) || 0;
+        const res = await apiJson('/api/admin/predict/giveaway', {
+            method: 'POST',
+            body: JSON.stringify({ amount })
+        });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast(`Đã bắt đầu phát +${amount} demon trong 2 phút!`);
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-giveaway-stop')?.addEventListener('click', async () => {
+    try {
+        const res = await apiJson('/api/admin/predict/giveaway/stop', { method: 'POST' });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast('Đã dừng đợt phát thưởng.');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-reset-session')?.addEventListener('click', async () => {
+    try {
+        await apiJson('/api/admin/predict/session/reset', { method: 'POST' });
+        showToast('Đã reset thưởng chat đầu phiên (+20) và cooldown 10 phút!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-save-settings')?.addEventListener('click', async () => {
+    try {
+        const payload = {
+            locked_show_seconds: Math.max(0, parseInt(document.getElementById('pred-locked-show').value, 10) || 0),
+            locked_interval_seconds: Math.max(0, parseInt(document.getElementById('pred-locked-interval').value, 10) || 0),
+            result_display_seconds: Math.max(0, parseInt(document.getElementById('pred-result-display').value, 10) || 0)
+        };
+        const res = await apiJson('/api/admin/predict/settings', {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+        if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
+        showToast('Đã lưu cài đặt hiển thị bảng Predict!');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-pred-refresh-lb')?.addEventListener('click', loadPredictState);
+document.getElementById('pred-lb-search')?.addEventListener('input', () => {
+    if (latestPredictState?.leaderboard) {
+        renderPredictLeaderboard(latestPredictState.leaderboard);
+    }
+});
+
+document.querySelectorAll('[data-quick-chat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const input = document.getElementById('pred-test-cmd');
+        if (input) input.value = btn.dataset.quickChat;
+    });
+});
+
+document.getElementById('btn-pred-test-send')?.addEventListener('click', async () => {
+    try {
+        const name = document.getElementById('pred-test-name').value.trim() || 'ViewerTest';
+        const text = document.getElementById('pred-test-cmd').value.trim() || '!demon';
+        const res = await apiJson('/api/admin/predict/test-chat', {
+            method: 'POST',
+            body: JSON.stringify({ name, text })
+        });
+        if (res.data) renderPredictStateUI(res.data);
+        showToast(`Đã gửi "${text}" từ ${name}!`);
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
 async function loadVersionInfo() {
     const infoEl = document.getElementById('app-version-info');
     if (!infoEl) return;
@@ -1001,6 +1378,7 @@ async function init() {
             loadDecorConfig(),
             loadEnvConfig(),
             loadVersionInfo(),
+            loadPredictState(),
             apiJson('/api/admin/top-chatter').then((d) => renderTopChatterStatus(d.top1)).catch(() => {})
         ]);
     } catch (err) {

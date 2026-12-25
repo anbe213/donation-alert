@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Predict &amp; Demon Points Overlay</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="predict-stage">
+        <!-- Hàng đợi thông báo !demon phía trên bảng Predict (tối thiểu 5 giây/người) -->
+        <div id="demon-toast" aria-live="polite">
+            <img id="demon-toast-avatar" src="" alt="" style="display: none;">
+            <span class="demon-toast-icon">😈</span>
+            <span id="demon-toast-name"></span>
+            <span class="demon-toast-sep">hiện có</span>
+            <span id="demon-toast-val">0 demon</span>
+        </div>
+
+        <!-- Thông báo Phát thưởng 2 phút -->
+        <div id="giveaway-banner">
+            <span class="giveaway-icon">🎁</span>
+            <span id="giveaway-text">Chat bất kỳ nhận +50 demon!</span>
+            <span id="giveaway-timer">02:00</span>
+        </div>
+
+        <!-- Bảng Predict chính theo phong cách HoMM3 -->
+        <div id="predict-card">
+            <div class="predict-header">
+                <div class="predict-title-wrap">
+                    <span class="predict-crest">⚔️</span>
+                    <div id="predict-title">Dự đoán kết quả</div>
+                </div>
+                <div id="predict-status-pill" class="status-open">ĐANG MỞ</div>
+            </div>
+
+            <!-- Thanh tỷ lệ % A vs B -->
+            <div class="predict-split-bar">
+                <div id="bar-fill-a" style="width: 50%;">
+                    <span id="bar-pct-a">50%</span>
+                </div>
+                <div id="bar-fill-b" style="width: 50%;">
+                    <span id="bar-pct-b">50%</span>
+                </div>
+            </div>
+
+            <!-- Hai cửa A & B -->
+            <div class="predict-sides">
+                <div class="side-box side-a" id="side-box-a">
+                    <div class="side-top">
+                        <span class="side-key key-a">A</span>
+                        <span class="side-label" id="label-a">Bên A</span>
+                        <span class="side-rate rate-a" id="rate-a">—</span>
+                    </div>
+                    <div class="side-meta">
+                        <span id="pool-a">0 demon</span>
+                        <span id="count-a">0 người</span>
+                    </div>
+                </div>
+
+                <div class="side-box side-b" id="side-box-b">
+                    <div class="side-top">
+                        <span class="side-key key-b">B</span>
+                        <span class="side-label" id="label-b">Bên B</span>
+                        <span class="side-rate rate-b" id="rate-b">—</span>
+                    </div>
+                    <div class="side-meta">
+                        <span id="pool-b">0 demon</span>
+                        <span id="count-b">0 người</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chân bảng: hướng dẫn lệnh hoặc người thắng lớn nhất -->
+            <div class="predict-footer" id="predict-footer">
+                Gõ <strong>!farm A &lt;số&gt;</strong> hoặc <strong>!farm B &lt;số&gt;</strong> để farm • <strong>!demon</strong> để xem số demon farm được
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

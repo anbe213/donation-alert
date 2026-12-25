@@ -118,7 +118,8 @@ class SystemManager {
                 goal: `${baseUrl}/goal/index.html`,
                 countdown: `${baseUrl}/countdown/index.html`,
                 like: `${baseUrl}/like/index.html`,
-                decor: `${baseUrl}/decor/index.html`
+                decor: `${baseUrl}/decor/index.html`,
+                predict: `${baseUrl}/predict/index.html`
             }
         };
     }

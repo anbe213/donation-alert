@@ -14,7 +14,8 @@ function ensureRuntimeConfigs() {
         ['public/goal/goal.json', 'public/goal/goal.example.json'],
         ['public/like/like.json', 'public/like/like.example.json'],
         ['public/countdown/countdown.json', 'public/countdown/countdown.example.json'],
-        ['public/decor/decor.json', 'public/decor/decor.example.json']
+        ['public/decor/decor.json', 'public/decor/decor.example.json'],
+        ['public/predict/predict.json', 'public/predict/predict.example.json']
     ];
     for (const [targetRel, exampleRel] of pairs) {
         const targetPath = path.join(__dirname, targetRel);
@@ -32,6 +33,7 @@ const systemManager = require('./services/systemManager');
 const likeService = require('./services/youtubeLikeService');
 const streamGoalService = require('./services/streamGoalService');
 const youtubeChatService = require('./services/youtubeChatService');
+const predictService = require('./services/predictService');
 const { createAdminRouter, requireLocalhost } = require('./routes/adminRoutes');
 
 const app = express();
@@ -244,10 +246,16 @@ io.on('connection', (socket) => {
             console.error('[Socket] Lỗi đọc decor.json:', e.message);
         }
     });
+
+    // Gửi trạng thái Predict & Phát thưởng khi OBS widget kết nối
+    socket.on('request_predict_init', () => {
+        socket.emit('update_predict', predictService.getPublicState());
+    });
 });
 
 // Khởi chạy Server (mặc định ở trạng thái Standby chờ bấm Start trên giao diện Control Panel)
 server.listen(PORT, async () => {
+    await predictService.restoreActivePrediction();
     console.log(`\n===========================================`);
     console.log(`🖥️  Control Panel: http://localhost:${PORT}/`);
     console.log(`🔗 Alert:         http://localhost:${PORT}/alert/index.html`);
@@ -255,6 +263,7 @@ server.listen(PORT, async () => {
     console.log(`🔗 Countdown:     http://localhost:${PORT}/countdown/index.html`);
     console.log(`🔗 Like Goal:     http://localhost:${PORT}/like/index.html`);
     console.log(`🔗 Decor:         http://localhost:${PORT}/decor/index.html`);
+    console.log(`🔗 Predict:       http://localhost:${PORT}/predict/index.html`);
     console.log(`⏸️  Trạng thái: Đang chờ bấm nút START trên giao diện.`);
     console.log(`===========================================\n`);
 

@@ -6,6 +6,7 @@ const systemManager = require('../services/systemManager');
 const likeService = require('../services/youtubeLikeService');
 const streamGoalService = require('../services/streamGoalService');
 const youtubeChatService = require('../services/youtubeChatService');
+const predictService = require('../services/predictService');
 const webhookController = require('../controllers/webhookController');
 const aiParserService = require('../services/aiParserService');
 
@@ -453,6 +454,129 @@ function createAdminRouter(io, lifecycle = {}) {
             const result = await aiParserService.extractDonationInfo(rawText, receiverName, true);
             const elapsedMs = Date.now() - t0;
             res.json({ ok: true, result, elapsedMs });
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // ===== Demon Points & Predict Endpoints =====
+    router.get('/predict/state', async (req, res) => {
+        try {
+            const snapshot = await predictService.getAdminSnapshot();
+            res.json({ ok: true, data: snapshot });
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.put('/predict/settings', (req, res) => {
+        try {
+            const saved = predictService.saveSettings(req.body || {}, io);
+            res.json({ ok: true, settings: saved, data: predictService.getPublicState() });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/create', async (req, res) => {
+        try {
+            const state = await predictService.createPrediction({
+                title: req.body?.title,
+                optionA: req.body?.optionA,
+                optionB: req.body?.optionB,
+                durationSeconds: req.body?.durationSeconds
+            }, io);
+            res.json({ ok: true, data: state });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/lock', async (req, res) => {
+        try {
+            const state = await predictService.lockPrediction(io);
+            res.json({ ok: true, data: state });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/resolve', async (req, res) => {
+        try {
+            const state = await predictService.resolvePrediction(req.body?.winner, io);
+            const snapshot = await predictService.getAdminSnapshot();
+            res.json({ ok: true, data: snapshot, state });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/cancel', async (req, res) => {
+        try {
+            await predictService.cancelPrediction(io);
+            const snapshot = await predictService.getAdminSnapshot();
+            res.json({ ok: true, data: snapshot });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/hide', (req, res) => {
+        const state = predictService.hidePrediction(io);
+        res.json({ ok: true, data: state });
+    });
+
+    router.post('/predict/show', (req, res) => {
+        const state = predictService.showPrediction(io);
+        res.json({ ok: true, data: state });
+    });
+
+    router.post('/predict/giveaway', (req, res) => {
+        try {
+            const state = predictService.startGiveaway(req.body?.amount, io);
+            res.json({ ok: true, data: state });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/giveaway/stop', (req, res) => {
+        const state = predictService.stopGiveaway(io);
+        res.json({ ok: true, data: state });
+    });
+
+    router.post('/predict/session/reset', (req, res) => {
+        predictService.resetSessionRewards();
+        res.json({ ok: true });
+    });
+
+    router.post('/predict/viewer/adjust', async (req, res) => {
+        try {
+            const viewer = await predictService.adjustViewerDemon({
+                channelId: req.body?.channelId,
+                delta: req.body?.delta,
+                setAmount: req.body?.setAmount
+            });
+            const snapshot = await predictService.getAdminSnapshot();
+            res.json({ ok: true, viewer, data: snapshot });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/predict/test-chat', async (req, res) => {
+        try {
+            const name = String(req.body?.name || 'ViewerTest').trim();
+            const channelId = String(req.body?.channelId || `test_${name.toLowerCase().replace(/\s+/g, '_')}`).trim();
+            const text = String(req.body?.text || '!demon').trim();
+            const result = await predictService.handleChatMessage({
+                channelId,
+                name,
+                avatar: '/admin/bell-192.png',
+                text
+            }, io);
+            const snapshot = await predictService.getAdminSnapshot();
+            res.json({ ok: true, result, data: snapshot });
         } catch (err) {
             res.status(500).json({ ok: false, error: err.message });
         }

@@ -53,6 +53,10 @@
                     <span class="nav-icon">✨</span>
                     <span>Decor</span>
                 </button>
+                <button class="nav-item" data-tab="predict">
+                    <span class="nav-icon">🎲</span>
+                    <span>Predict</span>
+                </button>
                 <button class="nav-item" data-tab="env">
                     <span class="nav-icon">⚙️</span>
                     <span>Cài đặt (.env)</span>
@@ -595,6 +599,156 @@
                             <label>Kích thước cụm góc (<code>scale</code>): <strong id="decor-scale-val">100%</strong></label>
                             <input type="range" id="decor-scale" min="0.5" max="1.5" step="0.05" value="1">
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: PREDICT -->
+            <section class="tab-panel" id="tab-predict">
+                <div class="page-header">
+                    <div>
+                        <h1>🎲 Hệ thống Predict &amp; Điểm Demon</h1>
+                        <p class="muted">Link OBS Browser Source: <code>http://localhost:3000/predict/index.html</code> — Đọc chat từ <code>youtube_video_id</code> (tab Like Goal). Mới: 20 demon • Chat đầu phiên: +20 • Mỗi 10 phút: +5.</p>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-ghost" id="btn-pred-reset-session">🔄 Reset thưởng đầu phiên</button>
+                        <button type="button" class="btn btn-secondary" id="btn-open-predict">↗️ Mở xem thử</button>
+                    </div>
+                </div>
+
+                <div class="grid-4" style="margin-bottom: 16px;">
+                    <div class="stat-card">
+                        <div class="stat-label">Trạng thái kèo</div>
+                        <div class="stat-value" id="pred-stat-status">Chưa có kèo</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Tổng quỹ kèo</div>
+                        <div class="stat-value" id="pred-stat-total" style="color: #fbbf24;">0 demon</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Bên A</div>
+                        <div class="stat-value" id="pred-stat-a" style="color: #60a5fa;">0 demon • 0 người (—)</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Bên B</div>
+                        <div class="stat-value" id="pred-stat-b" style="color: #f87171;">0 demon • 0 người (—)</div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header"><h2>⚔️ Tạo &amp; Điều khiển kèo Predict</h2></div>
+                        <div class="field">
+                            <label>Câu hỏi / Tên kèo</label>
+                            <input type="text" id="pred-title" placeholder="VD: Trận này Tiểu Linh có thắng không?">
+                        </div>
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>Lựa chọn A (<code>!farm A &lt;số&gt;</code>)</label>
+                                <input type="text" id="pred-opt-a" value="Thắng chặt">
+                            </div>
+                            <div class="field">
+                                <label>Lựa chọn B (<code>!farm B &lt;số&gt;</code>)</label>
+                                <input type="text" id="pred-opt-b" value="Toang luôn">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Tự động khóa Sidezone sau (giây — nhập <code>0</code> để khóa thủ công)</label>
+                            <input type="number" id="pred-duration" min="0" max="3600" step="30" value="120">
+                        </div>
+                        <div class="btn-group" style="margin-top: 8px;">
+                            <button type="button" class="btn btn-primary" id="btn-pred-create">🚀 Mở kèo mới</button>
+                            <button type="button" class="btn btn-secondary" id="btn-pred-lock">🔒 Khóa sidezone</button>
+                            <button type="button" class="btn btn-start" id="btn-pred-win-a">🏆 Bên A thắng</button>
+                            <button type="button" class="btn btn-stop" id="btn-pred-win-b">🏆 Bên B thắng</button>
+                            <button type="button" class="btn btn-ghost" id="btn-pred-cancel">↩️ Hủy hoàn điểm</button>
+                            <button type="button" class="btn btn-ghost" id="btn-pred-hide">👁️ Ẩn bảng</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h2>🎁 Phát thưởng Demon (2 phút)</h2></div>
+                        <p class="muted" style="margin-bottom: 12px;">Khi bấm phát thưởng, tất cả viewer chat ngẫu nhiên trong <strong>2 phút tiếp theo</strong> sẽ tự động nhận số demon bạn chọn (giới hạn 1 lần mỗi viewer).</p>
+                        <div class="form-row-2" style="align-items: end;">
+                            <div class="field" style="margin-bottom: 0;">
+                                <label>Số demon phát thưởng</label>
+                                <input type="number" id="pred-giveaway-amount" min="1" step="10" value="50">
+                            </div>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-primary" id="btn-pred-giveaway">🎁 Phát thưởng 2 phút</button>
+                                <button type="button" class="btn btn-ghost" id="btn-pred-giveaway-stop">⏹️ Dừng</button>
+                            </div>
+                        </div>
+                        <div class="muted" id="pred-giveaway-status" style="margin-top: 12px; font-weight: 600;">Hiện không có đợt phát thưởng nào đang chạy.</div>
+
+                        <hr style="border: none; border-top: 1px solid var(--card-border); margin: 16px 0;">
+
+                        <div class="card-header" style="margin-bottom: 10px;"><h2>🧪 Test lệnh Chat nhanh</h2></div>
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>Tên viewer giả lập</label>
+                                <input type="text" id="pred-test-name" value="ViewerTest">
+                            </div>
+                            <div class="field">
+                                <label>Tin nhắn chat</label>
+                                <input type="text" id="pred-test-cmd" value="!demon">
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-primary" id="btn-pred-test-send">▶ Gửi chat test</button>
+                            <button type="button" class="btn btn-sm btn-secondary" data-quick-chat="!demon">!demon</button>
+                            <button type="button" class="btn btn-sm btn-secondary" data-quick-chat="!farm A 20">!farm A 20</button>
+                            <button type="button" class="btn btn-sm btn-secondary" data-quick-chat="!farm B 20">!farm B 20</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>⏱️ Cài đặt hiển thị tự động bảng Predict</h2>
+                            <p class="muted" style="margin-top: 2px;">Sau khi khóa Sidezone, bảng hiện theo chu kỳ để đỡ che màn hình; sau khi chốt sẽ hiện kết quả rồi tự ẩn (nhập <code>0</code> để giữ luôn).</p>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btn-pred-save-settings" style="white-space: nowrap; flex-shrink: 0;">💾 Lưu cài đặt</button>
+                    </div>
+                    <div class="form-row-3" style="align-items: end;">
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Khi đã khóa: Hiện trong (giây)</label>
+                            <input type="number" id="pred-locked-show" min="0" max="3600" step="1" value="10">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Khi đã khóa: Lặp lại mỗi (giây)</label>
+                            <input type="number" id="pred-locked-interval" min="0" max="3600" step="5" value="30">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Sau khi kết thúc: Hiện kết quả (giây)</label>
+                            <input type="number" id="pred-result-display" min="0" max="3600" step="10" value="60">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>🏆 Bảng xếp hạng Demon &amp; Điều chỉnh điểm</h2>
+                        <div class="btn-group" style="align-items: center;">
+                            <input type="text" id="pred-lb-search" placeholder="🔍 Tìm viewer..." style="width: 190px; padding: 6px 10px; font-size: 12.5px;">
+                            <button type="button" class="btn btn-sm btn-ghost" id="btn-pred-refresh-lb">🔄 Làm mới</button>
+                        </div>
+                    </div>
+                    <div class="leaderboard-wrap">
+                        <table class="leaderboard-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 56px;">#</th>
+                                    <th>Viewer</th>
+                                    <th style="text-align: right; width: 130px;">Demon</th>
+                                    <th style="text-align: right; width: 290px;">Tăng / Giảm thủ công</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pred-leaderboard-body">
+                                <tr><td colspan="4" class="muted" style="text-align: center; padding: 14px;">Chưa có dữ liệu viewer.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
