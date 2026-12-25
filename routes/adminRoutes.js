@@ -7,6 +7,7 @@ const likeService = require('../services/youtubeLikeService');
 const streamGoalService = require('../services/streamGoalService');
 const youtubeChatService = require('../services/youtubeChatService');
 const webhookController = require('../controllers/webhookController');
+const aiParserService = require('../services/aiParserService');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const PATHS = {
@@ -23,8 +24,13 @@ const ENV_KEYS = [
     'WEBHOOK_SECRET',
     'NGROK_AUTHTOKEN',
     'NGROK_DOMAIN',
+    'AI_PROVIDER',
+    'GEMINI_API_KEY',
+    'GEMINI_MODEL',
     'GROQ_API_KEY',
     'GROQ_MODEL',
+    'OPENAI_API_KEY',
+    'OPENAI_MODEL',
     'YOUTUBE_API_KEY'
 ];
 
@@ -433,6 +439,23 @@ function createAdminRouter(io, lifecycle = {}) {
             io
         );
         res.json({ ok: true, top1 });
+    });
+
+    // Test AI Parsing trực tiếp với 1 chuỗi content ngân hàng mẫu
+    router.post('/test/ai', async (req, res) => {
+        try {
+            const rawText = String(req.body?.text || '').trim();
+            const receiverName = String(req.body?.receiverName || '').trim();
+            if (!rawText) {
+                return res.status(400).json({ ok: false, error: 'Vui lòng nhập chuỗi nội dung giao dịch để test.' });
+            }
+            const t0 = Date.now();
+            const result = await aiParserService.extractDonationInfo(rawText, receiverName, true);
+            const elapsedMs = Date.now() - t0;
+            res.json({ ok: true, result, elapsedMs });
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
     });
 
     // Lấy thông tin phiên bản Git hiện tại

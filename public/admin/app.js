@@ -470,6 +470,10 @@ async function loadEnvConfig() {
         const el = document.getElementById(`env-${key}`);
         if (el) el.value = cfg[key] || '';
     });
+    const providerEl = document.getElementById('env-AI_PROVIDER');
+    if (providerEl && !cfg.AI_PROVIDER) {
+        providerEl.value = cfg.GEMINI_API_KEY ? 'gemini' : 'groq';
+    }
 }
 
 // ===== Range Sliders live labels =====
@@ -812,7 +816,13 @@ document.getElementById('btn-save-countdown').addEventListener('click', async ()
 
 document.getElementById('btn-save-env').addEventListener('click', async () => {
     try {
-        const keys = ['PORT', 'WEBHOOK_SECRET', 'NGROK_AUTHTOKEN', 'NGROK_DOMAIN', 'GROQ_API_KEY', 'GROQ_MODEL', 'YOUTUBE_API_KEY'];
+        const keys = [
+            'PORT', 'WEBHOOK_SECRET', 'NGROK_AUTHTOKEN', 'NGROK_DOMAIN',
+            'AI_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL',
+            'GROQ_API_KEY', 'GROQ_MODEL',
+            'OPENAI_API_KEY', 'OPENAI_MODEL',
+            'YOUTUBE_API_KEY'
+        ];
         const payload = {};
         keys.forEach((k) => {
             const el = document.getElementById(`env-${k}`);
@@ -822,6 +832,38 @@ document.getElementById('btn-save-env').addEventListener('click', async () => {
         showToast('Đã lưu file .env!');
     } catch (err) {
         showToast(`Lỗi lưu .env: ${err.message}`, 'error');
+    }
+});
+
+document.getElementById('btn-test-ai').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-test-ai');
+    const resEl = document.getElementById('test-ai-result');
+    const text = document.getElementById('test-ai-input').value.trim();
+    const receiverName = document.getElementById('test-ai-receiver').value.trim();
+    if (!text) {
+        showToast('Hãy nhập chuỗi content để test!', 'error');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang gọi AI...';
+    resEl.style.color = '#8fa0be';
+    resEl.textContent = 'Đang phân tích...';
+
+    try {
+        const res = await apiJson('/api/admin/test/ai', {
+            method: 'POST',
+            body: JSON.stringify({ text, receiverName })
+        });
+        const r = res.result || {};
+        resEl.style.color = '#4ade80';
+        resEl.textContent = `✅ Nguồn: ${r.provider || 'unknown'} (${r.model || '-'}) • ${res.elapsedMs}ms\n👤 Người gửi: ${r.senderName}\n💬 Lời nhắn:  ${r.message}`;
+    } catch (err) {
+        resEl.style.color = '#f87171';
+        resEl.textContent = `❌ Lỗi Test AI: ${err.message}`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🧪 Chạy Test AI';
     }
 });
 

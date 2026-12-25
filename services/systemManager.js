@@ -6,6 +6,7 @@ const likeService = require('./youtubeLikeService');
 const streamGoalService = require('./streamGoalService');
 const youtubeChatService = require('./youtubeChatService');
 const webhookController = require('../controllers/webhookController');
+const aiParserService = require('./aiParserService');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
@@ -200,28 +201,14 @@ class SystemManager {
                 return;
             }
 
-            console.log('🤖 Đang kiểm tra kết nối Groq API (AI Parsing)...');
-            const groqKey = process.env.GROQ_API_KEY;
-            const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-
-            if (!groqKey || groqKey.includes('your_groq_api_key') || groqKey.trim() === '') {
-                this.groqStatus = { state: 'warn', message: 'Thiếu GROQ_API_KEY (fallback Regex)' };
-                console.warn('⚠️  CẢNH BÁO: Bạn đã bật AI Parsing nhưng chưa cấu hình GROQ_API_KEY trong Cài đặt (.env)');
-                return;
-            }
-
-            const response = await fetch('https://api.groq.com/openai/v1/models', {
-                method: 'GET',
-                headers: { 'Authorization': `Bearer ${groqKey}` },
-                signal: AbortSignal.timeout(8000)
-            });
-
-            if (response.ok) {
-                this.groqStatus = { state: 'ok', message: `Sẵn sàng (${groqModel})` };
-                console.log(`✅ GROQ API KẾT NỐI THÀNH CÔNG! (Model sẵn sàng: ${groqModel})`);
+            console.log('🤖 Đang kiểm tra kết nối AI Parsing...');
+            this.groqStatus = await aiParserService.checkActiveProvider();
+            if (this.groqStatus.state === 'ok') {
+                console.log(`✅ AI PARSING KẾT NỐI THÀNH CÔNG! (${this.groqStatus.message})`);
+            } else if (this.groqStatus.state === 'warn') {
+                console.warn(`⚠️  ${this.groqStatus.message}`);
             } else {
-                this.groqStatus = { state: 'error', message: `HTTP ${response.status} - Kiểm tra API Key` };
-                console.error(`❌ LỖI KẾT NỐI GROQ API: Mã lỗi HTTP ${response.status}. Vui lòng kiểm tra lại API Key.`);
+                console.error(`❌ LỖI KẾT NỐI AI: ${this.groqStatus.message}`);
             }
         } catch (e) {
             this.groqStatus = { state: 'error', message: e.message };

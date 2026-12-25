@@ -4,6 +4,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const db = require('../db/database');
 const streamGoalService = require('../services/streamGoalService');
+const aiParserService = require('../services/aiParserService');
 
 // Hàng đợi xử lý tuần tự cho các tác vụ nền (AI parsing, VieNeu-TTS, cập nhật goal/countdown)
 // giúp tránh xung đột ghi file JSON và tránh chạy nhiều tiến trình Python TTS cùng lúc
@@ -359,128 +360,18 @@ const resolveAlertSoundUrl = (alertConfig) => {
 };
 
 // Hàm xử lý nền sau khi đã phản hồi HTTP 200 cho APIBank
-const processDonationInBackground = async (tx, currentEventId, io, alertConfig) => {
+const processDonationInBackground = async (tx, currentEventId, io, alertConfig, receiverName = '') => {
     const {
         enableAiParsing,
-        ttsViTemplate,
-        enableVieneu,
-        vieneuVoice,
         rainDensity,
         rainTiers
     } = alertConfig;
-    const groqApiKey = process.env.GROQ_API_KEY || '';
 
-    // --- HÀM 1: Dọn dẹp nội dung bằng Regex (Fallback truyền thống) ---
-    const extractMessageAndSenderFallback = (desc) => {
-        let result = { message: 'Không có lời nhắn', senderName: 'Người xem ẩn danh' };
-        if (!desc) return result;
-        
-        // Tìm tên người gửi
-        const threeWordsMatch = desc.match(/\b([A-Z]+(?:\s+[A-Z]+){2,5})\b/);
-        const twoWordsMatch = desc.match(/\b([A-Z]+(?:\s+[A-Z]+){1})\b/);
-        
-        if (threeWordsMatch) {
-            result.senderName = threeWordsMatch[1].trim();
-        } else if (twoWordsMatch) {
-            let name = twoWordsMatch[1].trim();
-            if (!name.startsWith('CT ')) {
-                result.senderName = name;
-            }
-        }
-
-        // Lọc tin nhắn
-        const parts = desc.split('.');
-        let validMsgParts = [];
-
-        for (let i = 0; i < parts.length; i++) {
-            const p = parts[i].trim();
-            if (!p) continue;
-            if (i === 0) continue;
-            if (/^\d+$/.test(p)) continue;
-            if (!p.includes(' ') && p.length > 8) continue;
-
-            const pLower = p.toLowerCase();
-            if (pLower.includes('ct tu') || pLower.includes('chuyen tien tu') || pLower.includes('nhan tu')) {
-                continue;
-            }
-            validMsgParts.push(p);
-        }
-
-        if (validMsgParts.length > 0) {
-            result.message = validMsgParts.join('. ').trim();
-        }
-
-        return result;
-    };
-
-    // --- HÀM 2: Dọn dẹp nội dung bằng AI (Groq API) kết hợp Fallback ---
-    const extractMessageAndSenderAI = async (desc) => {
-        if (!desc) return { message: 'Không có lời nhắn', senderName: 'Người xem ẩn danh' };
-
-        if (enableAiParsing && groqApiKey && groqApiKey !== "YOUR_GROQ_API_KEY_HERE") {
-            const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-            const prompt = `Bạn là một trợ lý ảo chuyên trích xuất dữ liệu giao dịch ngân hàng.
-Nhiệm vụ của bạn: Đọc chuỗi 'description' từ ngân hàng, trích xuất 'Tên người gửi' và 'Nội dung chuyển khoản'.
-Bạn phải khôi phục dấu tiếng Việt cho tên và nội dung sao cho hợp lý nhất theo ngữ cảnh. Loại bỏ tất cả các mã giao dịch, số điện thoại, chữ rác của hệ thống (như 'NHAN TU', 'TRACE', 'ND', 'qua MoMo', 'FT...'). Lưu ý, phía sau 'ND' thường ngay lập tức sẽ là nội dung chuyển khoản, tuy nhiên nội dung chuyển khoản sẽ không kéo dài đến hết chuỗi mà sẽ dừng lại ở giữa rồi ngay sau đó sẽ tiếp tục là chữ rác của hệ thống. Nếu nội dung chỉ chứa tên người gửi và mã rác, hãy để nội dung là rỗng.
-CHỈ trả về định dạng JSON duy nhất, không giải thích gì thêm:
-{ "sender_name": "Tên Đã Có Dấu", "message": "Nội dung đã có dấu" }
-
-Description: ${JSON.stringify(String(desc))}`;
-
-            const maxAttempts = 2;
-            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                try {
-                    console.log(`[AI Parsing] Đang gửi yêu cầu lên Groq API (${groqModel}, lần ${attempt}/${maxAttempts})...`);
-
-                    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${groqApiKey}`,
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            model: groqModel,
-                            messages: [{ role: 'user', content: prompt }],
-                            temperature: 0.1
-                        }),
-                        signal: AbortSignal.timeout(10000)
-                    });
-
-                    if (!response.ok) {
-                        const errBody = await response.text().catch(() => '');
-                        throw new Error(`Groq API error! status: ${response.status}${errBody ? ` - ${errBody.slice(0, 200)}` : ''}`);
-                    }
-
-                    const responseData = await response.json();
-                    const rawContent = responseData?.choices?.[0]?.message?.content;
-                    const aiResult = parseAiJsonResponse(rawContent);
-                    console.log("[AI Parsing] Thành công:", aiResult);
-
-                    // Xử lý logic nếu AI trả rỗng thì dùng fallback text mặc định
-                    const finalName = typeof aiResult.sender_name === 'string' && aiResult.sender_name.trim() !== ""
-                        ? aiResult.sender_name.trim()
-                        : 'Người xem ẩn danh';
-                    const finalMsg = typeof aiResult.message === 'string' && aiResult.message.trim() !== ""
-                        ? aiResult.message.trim()
-                        : 'Không có lời nhắn';
-
-                    return { senderName: finalName, message: finalMsg };
-                } catch (e) {
-                    console.error(`[AI Parsing] Lỗi lần ${attempt}/${maxAttempts}:`, e.message);
-                    if (attempt < maxAttempts) {
-                        await new Promise((resolve) => setTimeout(resolve, 800));
-                    }
-                }
-            }
-
-            console.warn("[AI Parsing] Hết lượt thử Groq API, tự động Fallback về Regex truyền thống.");
-            return extractMessageAndSenderFallback(desc);
-        } else {
-            return extractMessageAndSenderFallback(desc);
-        }
-    };
-
-    const extractedData = await extractMessageAndSenderAI(tx.description || tx.content);
+    const extractedData = await aiParserService.extractDonationInfo(
+        tx.description || tx.content,
+        receiverName,
+        enableAiParsing
+    );
 
     const donationInfo = {
         event_id: currentEventId,
@@ -684,7 +575,8 @@ const handleWebhook = async (req, res) => {
 
         // 8. Đưa tác vụ xử lý nặng vào hàng đợi nền
         const io = req.io;
-        enqueueDonationTask(() => processDonationInBackground(tx, currentEventId, io, alertConfig));
+        const receiverName = (data.data && data.data.account && data.data.account.account_name) || '';
+        enqueueDonationTask(() => processDonationInBackground(tx, currentEventId, io, alertConfig, receiverName));
 
     } catch (error) {
         console.error('[Webhook] Lỗi trong quá trình xử lý:', error);

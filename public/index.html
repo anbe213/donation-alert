@@ -88,7 +88,7 @@
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-label">Groq AI Parsing</div>
+                        <div class="stat-label">AI Parsing</div>
                         <div class="stat-value" id="stat-groq">Chưa kiểm tra</div>
                     </div>
                     <div class="stat-card">
@@ -637,17 +637,67 @@
                     </div>
 
                     <div class="card">
-                        <div class="card-header"><h2>Groq AI &amp; YouTube API</h2></div>
+                        <div class="card-header"><h2>AI Parsing (Đa nhà cung cấp &amp; Tự dự phòng chéo)</h2></div>
                         <div class="field">
-                            <label>Groq API Key (<code>GROQ_API_KEY</code>)</label>
-                            <div class="secret-input">
-                                <input type="password" id="env-GROQ_API_KEY" autocomplete="off">
-                                <button type="button" class="btn-eye" data-target="env-GROQ_API_KEY">👁️</button>
+                            <label>Nhà cung cấp AI chính (<code>AI_PROVIDER</code>)</label>
+                            <select id="env-AI_PROVIDER">
+                                <option value="gemini">Google Gemini (Miễn phí — Tiếng Việt rất chuẩn)</option>
+                                <option value="groq">Groq (Miễn phí — Phản hồi siêu nhanh)</option>
+                                <option value="openai">OpenAI (ChatGPT API — Trả phí)</option>
+                            </select>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>Gemini API Key (<code>GEMINI_API_KEY</code>)</label>
+                                <div class="secret-input">
+                                    <input type="password" id="env-GEMINI_API_KEY" autocomplete="off">
+                                    <button type="button" class="btn-eye" data-target="env-GEMINI_API_KEY">👁️</button>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Gemini Model (<code>GEMINI_MODEL</code>)</label>
+                                <input type="text" id="env-GEMINI_MODEL" list="gemini-models" placeholder="gemini-2.5-flash">
+                                <datalist id="gemini-models">
+                                    <option value="gemini-2.5-flash"></option>
+                                    <option value="gemini-2.5-flash-lite"></option>
+                                </datalist>
                             </div>
                         </div>
-                        <div class="field">
-                            <label>Groq Model (<code>GROQ_MODEL</code>)</label>
-                            <input type="text" id="env-GROQ_MODEL" placeholder="qwen/qwen3.8-27b">
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>Groq API Key (<code>GROQ_API_KEY</code>)</label>
+                                <div class="secret-input">
+                                    <input type="password" id="env-GROQ_API_KEY" autocomplete="off">
+                                    <button type="button" class="btn-eye" data-target="env-GROQ_API_KEY">👁️</button>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>Groq Model (<code>GROQ_MODEL</code>)</label>
+                                <input type="text" id="env-GROQ_MODEL" list="groq-models" placeholder="llama-3.3-70b-versatile">
+                                <datalist id="groq-models">
+                                    <option value="llama-3.3-70b-versatile"></option>
+                                    <option value="qwen/qwen3.8-27b"></option>
+                                    <option value="qwen/qwen3-32b"></option>
+                                </datalist>
+                            </div>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="field">
+                                <label>OpenAI API Key (<code>OPENAI_API_KEY</code> — tùy chọn)</label>
+                                <div class="secret-input">
+                                    <input type="password" id="env-OPENAI_API_KEY" autocomplete="off">
+                                    <button type="button" class="btn-eye" data-target="env-OPENAI_API_KEY">👁️</button>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>OpenAI Model (<code>OPENAI_MODEL</code>)</label>
+                                <input type="text" id="env-OPENAI_MODEL" list="openai-models" placeholder="gpt-5.4-mini">
+                                <datalist id="openai-models">
+                                    <option value="gpt-5.4-mini"></option>
+                                    <option value="gpt-4o-mini"></option>
+                                    <option value="gpt-6-luna"></option>
+                                </datalist>
+                            </div>
                         </div>
                         <div class="field">
                             <label>YouTube Data API v3 Key (<code>YOUTUBE_API_KEY</code> — tùy chọn)</label>
@@ -657,6 +707,27 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>🧪 Test AI Parsing trực tiếp</h2>
+                            <p class="muted" style="margin-top: 2px;">Dán thử một chuỗi <code>content</code> ngân hàng bất kỳ để kiểm tra kết quả tách tên, thêm dấu và chống troll (nhớ bấm Lưu .env trước nếu vừa đổi key/model).</p>
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="btn-test-ai">🧪 Chạy Test AI</button>
+                    </div>
+                    <div class="form-row-2">
+                        <div class="field" style="margin-bottom: 8px;">
+                            <label>Chuỗi content ngân hàng cần test</label>
+                            <input type="text" id="test-ai-input" value="MBVCB.15851464978.909918.chuc Tieu Linh nghi le vui ve.CT tu 0491000061157 NGUYEN HUU HAI toi V1T608">
+                        </div>
+                        <div class="field" style="margin-bottom: 8px;">
+                            <label>Tên chủ kênh nhận tiền (tùy chọn)</label>
+                            <input type="text" id="test-ai-receiver" value="Luc Tieu linh">
+                        </div>
+                    </div>
+                    <div class="muted" id="test-ai-result" style="font-family: Consolas, monospace; font-size: 12.5px; white-space: pre-wrap;"></div>
                 </div>
 
                 <div class="card">
