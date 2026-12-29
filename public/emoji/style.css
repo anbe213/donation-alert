@@ -1,0 +1,98 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+}
+
+#emoji-stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.emoji-node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform, opacity;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+.emoji-node img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.emoji-node .emoji-glyph {
+    line-height: 1;
+    display: block;
+}
+
+/* Hiệu ứng 2: Buzzing — xuất hiện ngẫu nhiên, rung lắc mạnh (aggressive), rồi biến mất */
+.emoji-buzz-wrap {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0;
+    transform: scale(0.25);
+    transition: opacity 0.16s ease-out, transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.emoji-buzz-wrap.active {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.emoji-buzz-wrap.leaving {
+    opacity: 0;
+    transform: scale(0.2) rotate(18deg);
+    transition: opacity 0.26s ease-in, transform 0.26s ease-in;
+}
+
+.emoji-buzz-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+    animation: aggressiveBuzz 0.14s linear infinite;
+}
+
+.emoji-buzz-inner img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+@keyframes aggressiveBuzz {
+    0%   { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+    12%  { transform: translate(-5.5px, -4px) rotate(-7deg) scale(1.045); }
+    25%  { transform: translate(6px, 3px) rotate(7.5deg) scale(0.975); }
+    37%  { transform: translate(-5px, 5px) rotate(-6deg) scale(1.035); }
+    50%  { transform: translate(5.5px, -5.5px) rotate(8deg) scale(1.01); }
+    62%  { transform: translate(-6px, 2px) rotate(-7.5deg) scale(0.97); }
+    75%  { transform: translate(4.5px, 5px) rotate(6.5deg) scale(1.04); }
+    87%  { transform: translate(-4px, -5px) rotate(-5.5deg) scale(0.985); }
+    100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+}

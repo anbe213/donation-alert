@@ -119,7 +119,8 @@ class SystemManager {
                 countdown: `${baseUrl}/countdown/index.html`,
                 like: `${baseUrl}/like/index.html`,
                 decor: `${baseUrl}/decor/index.html`,
-                predict: `${baseUrl}/predict/index.html`
+                predict: `${baseUrl}/predict/index.html`,
+                emoji: `${baseUrl}/emoji/index.html`
             }
         };
     }

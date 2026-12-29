@@ -1,5 +1,6 @@
 const likeService = require('./youtubeLikeService');
 const predictService = require('./predictService');
+const emojiService = require('./emojiService');
 
 const MAX_SEEN_IDS = 2000;
 
@@ -145,7 +146,16 @@ function processChatActions(actions, io) {
                 .catch((err) => console.warn('[Predict] Lỗi xử lý tin nhắn chat:', err.message));
         }
 
-        // 2. Đồng bộ Top #1 bảng xếp hạng chính chủ của YouTube Live Chat
+        // 2. Kiểm tra từ khóa kích hoạt Emoji / GIF trên màn hình OBS
+        if (text) {
+            try {
+                emojiService.handleChatMessage({ text, name }, io);
+            } catch (err) {
+                console.warn('[Emoji] Lỗi xử lý từ khóa chat:', err.message);
+            }
+        }
+
+        // 3. Đồng bộ Top #1 bảng xếp hạng chính chủ của YouTube Live Chat
         if (!name || !hasYouTubeRank1Badge(renderer)) continue;
 
         if (!currentTop1 || currentTop1.name !== name || currentTop1.avatar !== avatar) {

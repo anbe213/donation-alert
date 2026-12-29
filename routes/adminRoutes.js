@@ -7,6 +7,7 @@ const likeService = require('../services/youtubeLikeService');
 const streamGoalService = require('../services/streamGoalService');
 const youtubeChatService = require('../services/youtubeChatService');
 const predictService = require('../services/predictService');
+const emojiService = require('../services/emojiService');
 const webhookController = require('../controllers/webhookController');
 const aiParserService = require('../services/aiParserService');
 
@@ -456,6 +457,127 @@ function createAdminRouter(io, lifecycle = {}) {
             res.json({ ok: true, result, elapsedMs });
         } catch (err) {
             res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // Cộng / trừ giờ thủ công cho Subathon Countdown (cập nhật mốc kết thúc end)
+    router.post('/countdown/adjust', (req, res) => {
+        try {
+            const sign = Number(req.body?.sign) < 0 ? -1 : 1;
+            const hours = Math.max(0, parseInt(req.body?.hours, 10) || 0);
+            const minutes = Math.max(0, parseInt(req.body?.minutes, 10) || 0);
+            const deltaSec = sign * (hours * 3600 + minutes * 60);
+            if (deltaSec === 0) {
+                return res.status(400).json({ ok: false, error: 'Vui lòng chọn số giờ hoặc phút lớn hơn 0.' });
+            }
+
+            const existing = readJsonFile(PATHS.countdown, {
+                title: '🔴 SUBATHON',
+                start: '00:00:00',
+                end: '04:00:00',
+                limit: '18:00:00',
+                incrementPerHundred: 60,
+                enemySize: 2,
+                real_start_time: new Date().toISOString()
+            });
+
+            const parts = String(existing.end || '00:00:00').split(':').map(Number);
+            const curEndSec = (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+            const newEndSec = Math.max(0, curEndSec + deltaSec);
+
+            const h = Math.floor(newEndSec / 3600);
+            const m = Math.floor((newEndSec % 3600) / 60);
+            const s = Math.floor(newEndSec % 60);
+            const newEndStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+            const updated = {
+                ...existing,
+                end: newEndStr
+            };
+            fs.writeFileSync(PATHS.countdown, JSON.stringify(updated, null, 2), 'utf8');
+            io.emit('update_countdown', updated);
+            const signStr = sign > 0 ? '+' : '-';
+            console.log(`⏱️ [Countdown] Đã ${sign > 0 ? 'cộng' : 'trừ'} thủ công ${signStr}${hours}h ${minutes}p → Mốc kết thúc mới: ${newEndStr}`);
+            res.json({ ok: true, data: updated });
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // ===== Emoji Trigger Overlay Endpoints =====
+    router.get('/emoji', (req, res) => {
+        res.json({ ok: true, data: emojiService.getConfig() });
+    });
+
+    router.put('/emoji/toggle', (req, res) => {
+        try {
+            const data = emojiService.setEnabled(req.body?.enabled);
+            res.json({ ok: true, data });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/emoji/upload', (req, res) => {
+        try {
+            const url = emojiService.saveUploadedAsset({
+                filename: req.body?.filename,
+                dataUrl: req.body?.dataUrl
+            });
+            res.json({ ok: true, url });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/emoji/item', (req, res) => {
+        try {
+            const { item, config } = emojiService.addItem({
+                keyword: req.body?.keyword,
+                mediaType: req.body?.mediaType,
+                src: req.body?.src,
+                effect: req.body?.effect,
+                size: req.body?.size,
+                count: req.body?.count
+            });
+            res.json({ ok: true, item, data: config });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.put('/emoji/item/:id', (req, res) => {
+        try {
+            const { item, config } = emojiService.updateItem(req.params.id, {
+                keyword: req.body?.keyword,
+                effect: req.body?.effect,
+                size: req.body?.size,
+                count: req.body?.count
+            });
+            res.json({ ok: true, item, data: config });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.delete('/emoji/item/:id', (req, res) => {
+        try {
+            const data = emojiService.deleteItem(req.params.id);
+            res.json({ ok: true, data });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
+        }
+    });
+
+    router.post('/emoji/test', (req, res) => {
+        try {
+            const item = emojiService.testTrigger({
+                id: req.body?.id,
+                keyword: req.body?.keyword
+            }, io);
+            res.json({ ok: true, item });
+        } catch (err) {
+            res.status(400).json({ ok: false, error: err.message });
         }
     });
 

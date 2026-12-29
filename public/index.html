@@ -57,6 +57,10 @@
                     <span class="nav-icon">🎲</span>
                     <span>Predict</span>
                 </button>
+                <button class="nav-item" data-tab="emoji">
+                    <span class="nav-icon">😄</span>
+                    <span>Emoji</span>
+                </button>
                 <button class="nav-item" data-tab="env">
                     <span class="nav-icon">⚙️</span>
                     <span>Cài đặt (.env)</span>
@@ -536,6 +540,42 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="card" style="max-width: 720px;">
+                    <div class="card-header">
+                        <div>
+                            <h2>➕/➖ Cộng trừ giờ thủ công</h2>
+                            <p class="muted" style="margin-top: 2px;">Chọn cộng hoặc trừ thời gian cho mốc kết thúc (<code>end</code>), xem trước rồi bấm <strong>Xác nhận</strong> để áp dụng ngay lên OBS.</p>
+                        </div>
+                    </div>
+                    <div class="form-row-3" style="align-items: end;">
+                        <div class="field">
+                            <label>Thao tác</label>
+                            <select id="cd-adjust-sign">
+                                <option value="1">➕ Cộng thêm (+)</option>
+                                <option value="-1">➖ Trừ bớt (-)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Số giờ</label>
+                            <input type="number" id="cd-adjust-hours" min="0" max="99" step="1" value="1">
+                        </div>
+                        <div class="field">
+                            <label>Số phút</label>
+                            <input type="number" id="cd-adjust-minutes" min="0" max="59" step="5" value="0">
+                        </div>
+                    </div>
+                    <div class="btn-group" style="margin-bottom: 12px;">
+                        <button type="button" class="btn btn-sm btn-ghost cd-preset-btn" data-sign="1" data-h="0" data-m="30">+30 phút</button>
+                        <button type="button" class="btn btn-sm btn-ghost cd-preset-btn" data-sign="1" data-h="1" data-m="0">+1 giờ</button>
+                        <button type="button" class="btn btn-sm btn-ghost cd-preset-btn" data-sign="-1" data-h="0" data-m="30">-30 phút</button>
+                        <button type="button" class="btn btn-sm btn-ghost cd-preset-btn" data-sign="-1" data-h="1" data-m="0">-1 giờ</button>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--card-border);">
+                        <div class="muted" id="cd-adjust-preview" style="font-weight: 600;">Mốc hiện tại: 04:00:00 → Sau khi chỉnh: 05:00:00</div>
+                        <button type="button" class="btn btn-primary" id="btn-cd-adjust-confirm">✅ Xác nhận (Confirm)</button>
+                    </div>
+                </div>
             </section>
 
             <!-- TAB: DECOR -->
@@ -749,6 +789,87 @@
                                 <tr><td colspan="4" class="muted" style="text-align: center; padding: 14px;">Chưa có dữ liệu viewer.</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: EMOJI -->
+            <section class="tab-panel" id="tab-emoji">
+                <div class="page-header">
+                    <div>
+                        <h1>😄 Emoji &amp; GIF Chat Trigger</h1>
+                        <p class="muted">Link OBS Browser Source: <code>http://localhost:3000/emoji/index.html</code> (1920×1080) — Khi viewer chat đúng từ khóa (VD: <code>flower</code>), icon/GIF sẽ bung hiệu ứng trên màn hình.</p>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary" id="btn-open-emoji">↗️ Mở xem thử</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <label class="toggle-row" style="margin-bottom: 0;">
+                        <div>
+                            <div class="toggle-title">Bật hiệu ứng Emoji từ YouTube Live Chat</div>
+                            <div class="toggle-desc">Tắt/bật nhanh tính năng viewer kích hoạt icon/GIF bằng từ khóa mà không cần xóa danh sách.</div>
+                        </div>
+                        <input type="checkbox" id="emoji-enabled" class="switch" checked>
+                    </label>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>➕ Thêm Icon / GIF mới</h2>
+                        <button type="button" class="btn btn-primary" id="btn-emoji-add">➕ Thêm Emoji</button>
+                    </div>
+                    <div class="grid-2" style="align-items: start;">
+                        <div>
+                            <div class="field">
+                                <label>Tải ảnh hoặc GIF từ máy (PNG, JPG, GIF, WebP — tối đa 8MB)</label>
+                                <input type="file" id="emoji-file-input" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml">
+                            </div>
+                            <div class="field">
+                                <label>Hoặc nhập Emoji trực tiếp / dán link ảnh (VD: <code>🌸</code> hoặc <code>https://...</code>)</label>
+                                <input type="text" id="emoji-src-input" placeholder="VD: 🌸 hoặc chọn file ở trên">
+                            </div>
+                            <div class="emoji-preview-row">
+                                <div class="emoji-preview-box" id="emoji-preview-box">
+                                    <span class="muted" style="font-size: 11.5px;">Xem trước</span>
+                                </div>
+                                <div class="muted" id="emoji-upload-hint" style="font-size: 12px;">Chọn file ảnh/GIF hoặc gõ ký tự emoji để xem trước.</div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="field">
+                                <label>Từ khóa kích hoạt (khớp đúng 1 chữ/cụm chat, không phân biệt hoa thường)</label>
+                                <input type="text" id="emoji-keyword" placeholder="VD: flower">
+                            </div>
+                            <div class="field">
+                                <label>Hiệu ứng xuất hiện</label>
+                                <select id="emoji-effect">
+                                    <option value="falling">Falling — Rơi từ trên trời, chạm đất nảy nảy rồi biến mất</option>
+                                    <option value="buzzing">Buzzing — Xuất hiện ngẫu nhiên, rung lắc mạnh rồi biến mất</option>
+                                </select>
+                            </div>
+                            <div class="form-row-2">
+                                <div class="field" style="margin-bottom: 0;">
+                                    <label>Kích thước (px)</label>
+                                    <input type="number" id="emoji-size" min="32" max="420" step="10" value="110">
+                                </div>
+                                <div class="field" style="margin-bottom: 0;">
+                                    <label>Số lượng mỗi lần chat</label>
+                                    <input type="number" id="emoji-count" min="1" max="12" step="1" value="1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📋 Danh sách Emoji đang cài đặt</h2>
+                        <span class="muted" id="emoji-count-label">0 mục</span>
+                    </div>
+                    <div id="emoji-list-grid" class="emoji-list-grid">
+                        <div class="muted" style="padding: 12px;">Chưa có Emoji nào. Hãy thêm icon/GIF đầu tiên ở phía trên!</div>
                     </div>
                 </div>
             </section>

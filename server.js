@@ -15,7 +15,8 @@ function ensureRuntimeConfigs() {
         ['public/like/like.json', 'public/like/like.example.json'],
         ['public/countdown/countdown.json', 'public/countdown/countdown.example.json'],
         ['public/decor/decor.json', 'public/decor/decor.example.json'],
-        ['public/predict/predict.json', 'public/predict/predict.example.json']
+        ['public/predict/predict.json', 'public/predict/predict.example.json'],
+        ['public/emoji/emoji.json', 'public/emoji/emoji.example.json']
     ];
     for (const [targetRel, exampleRel] of pairs) {
         const targetPath = path.join(__dirname, targetRel);
@@ -49,8 +50,9 @@ const PORT = process.env.PORT || 3000;
 // Khởi tạo SystemManager để bắt log realtime và quản lý vòng đời Start/Stop
 systemManager.init(io, PORT);
 
-// Middleware lưu lại raw body để verify signature
+// Middleware lưu lại raw body để verify signature (hỗ trợ upload ảnh/GIF Emoji base64)
 app.use(express.json({
+    limit: '15mb',
     verify: (req, res, buf) => {
         req.rawBody = buf;
     }
@@ -264,6 +266,7 @@ server.listen(PORT, async () => {
     console.log(`🔗 Like Goal:     http://localhost:${PORT}/like/index.html`);
     console.log(`🔗 Decor:         http://localhost:${PORT}/decor/index.html`);
     console.log(`🔗 Predict:       http://localhost:${PORT}/predict/index.html`);
+    console.log(`🔗 Emoji:         http://localhost:${PORT}/emoji/index.html`);
     console.log(`⏸️  Trạng thái: Đang chờ bấm nút START trên giao diện.`);
     console.log(`===========================================\n`);
 

@@ -159,7 +159,8 @@ function renderStatus(status) {
             { name: '👍 Like Goal', url: status.widgets.like },
             { name: '⏱️ Subathon Countdown', url: status.widgets.countdown },
             { name: '✨ Decor Màn Hình', url: status.widgets.decor },
-            { name: '🎲 Predict & Demon', url: status.widgets.predict }
+            { name: '🎲 Predict & Demon', url: status.widgets.predict },
+            { name: '😄 Emoji Chat Trigger', url: status.widgets.emoji }
         ];
         list.innerHTML = '';
         items.forEach((item) => {
@@ -395,7 +396,71 @@ async function loadCountdownConfig() {
     document.getElementById('cd-limit').value = cfg.limit || '';
     document.getElementById('cd-increment').value = cfg.incrementPerHundred ?? 0;
     document.getElementById('cd-enemy-size').value = cfg.enemySize ?? 2;
+    updateCountdownAdjustPreview();
 }
+
+function parseHMS(str) {
+    const parts = String(str || '00:00:00').split(':').map(Number);
+    return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+}
+
+function formatHMS(totalSec) {
+    const safe = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor((safe % 3600) / 60);
+    const s = safe % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function updateCountdownAdjustPreview() {
+    const prevEl = document.getElementById('cd-adjust-preview');
+    if (!prevEl) return;
+    const curStr = document.getElementById('cd-end')?.value.trim() || cachedConfigs.countdown?.end || '00:00:00';
+    const sign = Number(document.getElementById('cd-adjust-sign')?.value) < 0 ? -1 : 1;
+    const h = Math.max(0, parseInt(document.getElementById('cd-adjust-hours')?.value, 10) || 0);
+    const m = Math.max(0, parseInt(document.getElementById('cd-adjust-minutes')?.value, 10) || 0);
+    const curSec = parseHMS(curStr);
+    const nextSec = Math.max(0, curSec + sign * (h * 3600 + m * 60));
+    prevEl.innerHTML = `Mốc hiện tại: <code>${formatHMS(curSec)}</code> → Sau khi chỉnh: <strong style="color:#4ade80;">${formatHMS(nextSec)}</strong>`;
+}
+
+['cd-end', 'cd-adjust-sign', 'cd-adjust-hours', 'cd-adjust-minutes'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', updateCountdownAdjustPreview);
+    document.getElementById(id)?.addEventListener('change', updateCountdownAdjustPreview);
+});
+
+document.querySelectorAll('.cd-preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.getElementById('cd-adjust-sign').value = btn.dataset.sign;
+        document.getElementById('cd-adjust-hours').value = btn.dataset.h;
+        document.getElementById('cd-adjust-minutes').value = btn.dataset.m;
+        updateCountdownAdjustPreview();
+    });
+});
+
+document.getElementById('btn-cd-adjust-confirm')?.addEventListener('click', async () => {
+    const sign = Number(document.getElementById('cd-adjust-sign').value) < 0 ? -1 : 1;
+    const hours = Math.max(0, parseInt(document.getElementById('cd-adjust-hours').value, 10) || 0);
+    const minutes = Math.max(0, parseInt(document.getElementById('cd-adjust-minutes').value, 10) || 0);
+    if (hours === 0 && minutes === 0) {
+        showToast('Hãy chọn số giờ hoặc phút lớn hơn 0!', 'error');
+        return;
+    }
+    try {
+        const res = await apiJson('/api/admin/countdown/adjust', {
+            method: 'POST',
+            body: JSON.stringify({ sign, hours, minutes })
+        });
+        if (res.data) {
+            cachedConfigs.countdown = res.data;
+            document.getElementById('cd-end').value = res.data.end;
+            updateCountdownAdjustPreview();
+        }
+        showToast(`Đã ${sign > 0 ? 'cộng' : 'trừ'} ${hours}h ${minutes}p → Mốc mới: ${res.data?.end}!`);
+    } catch (err) {
+        showToast(`Lỗi chỉnh giờ Countdown: ${err.message}`, 'error');
+    }
+});
 
 let currentDecorTheme = 'christmas';
 
@@ -937,6 +1002,336 @@ socket.on('update_like', (data) => {
     }
 });
 
+socket.on('update_countdown', (data) => {
+    if (!data) return;
+    cachedConfigs.countdown = data;
+    const endEl = document.getElementById('cd-end');
+    if (endEl && document.activeElement !== endEl && data.end) {
+        endEl.value = data.end;
+        updateCountdownAdjustPreview();
+    }
+});
+
+// ===== Emoji Trigger Panel =====
+let pendingEmojiUpload = null; // { filename, dataUrl }
+
+function renderEmojiPreview() {
+    const box = document.getElementById('emoji-preview-box');
+    const hint = document.getElementById('emoji-upload-hint');
+    if (!box) return;
+
+    if (pendingEmojiUpload) {
+        box.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = pendingEmojiUpload.dataUrl;
+        box.appendChild(img);
+        if (hint) hint.textContent = `File đã chọn: ${pendingEmojiUpload.filename}`;
+        return;
+    }
+
+    const rawSrc = (document.getElementById('emoji-src-input')?.value || '').trim();
+    if (!rawSrc) {
+        box.innerHTML = '<span class="muted" style="font-size: 11.5px;">Xem trước</span>';
+        if (hint) hint.textContent = 'Chọn file ảnh/GIF hoặc gõ ký tự emoji để xem trước.';
+        return;
+    }
+
+    if (/^(https?:\/\/|\/|data:image\/)/i.test(rawSrc)) {
+        box.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = rawSrc;
+        box.appendChild(img);
+        if (hint) hint.textContent = 'Đang dùng ảnh/GIF theo đường dẫn.';
+    } else {
+        box.textContent = rawSrc;
+        if (hint) hint.textContent = 'Đang dùng ký tự Emoji trực tiếp.';
+    }
+}
+
+document.getElementById('emoji-file-input')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+        pendingEmojiUpload = null;
+        renderEmojiPreview();
+        return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+        showToast('File ảnh/GIF phải nhỏ hơn 8MB!', 'error');
+        e.target.value = '';
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        pendingEmojiUpload = { filename: file.name, dataUrl: reader.result };
+        renderEmojiPreview();
+    };
+    reader.readAsDataURL(file);
+});
+
+document.getElementById('emoji-src-input')?.addEventListener('input', () => {
+    if (document.getElementById('emoji-src-input').value.trim()) {
+        pendingEmojiUpload = null;
+        const fileInput = document.getElementById('emoji-file-input');
+        if (fileInput) fileInput.value = '';
+    }
+    renderEmojiPreview();
+});
+
+let editingEmojiId = null;
+let cachedEmojiConfig = null;
+
+function renderEmojiList(cfg) {
+    if (!cfg) return;
+    cachedEmojiConfig = cfg;
+    const toggle = document.getElementById('emoji-enabled');
+    if (toggle) toggle.checked = cfg.enabled !== false;
+
+    const items = Array.isArray(cfg.items) ? cfg.items : [];
+    const countLabel = document.getElementById('emoji-count-label');
+    if (countLabel) countLabel.textContent = `${items.length} mục`;
+
+    const grid = document.getElementById('emoji-list-grid');
+    if (!grid) return;
+    if (items.length === 0) {
+        grid.innerHTML = '<div class="muted" style="padding: 12px;">Chưa có Emoji nào. Hãy thêm icon/GIF đầu tiên ở phía trên!</div>';
+        return;
+    }
+
+    grid.innerHTML = '';
+    items.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'emoji-card';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'emoji-card-thumb';
+        if (item.mediaType === 'emoji') {
+            thumb.textContent = item.src;
+        } else {
+            const img = document.createElement('img');
+            img.src = item.src;
+            img.alt = item.keyword;
+            thumb.appendChild(img);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'emoji-card-info';
+
+        if (editingEmojiId === item.id) {
+            const form = document.createElement('div');
+            form.className = 'emoji-edit-form';
+
+            const kwInput = document.createElement('input');
+            kwInput.type = 'text';
+            kwInput.value = item.keyword;
+            kwInput.placeholder = 'Từ khóa';
+
+            const effSelect = document.createElement('select');
+            effSelect.innerHTML = `
+                <option value="falling">🍂 Falling</option>
+                <option value="buzzing">⚡ Buzzing</option>
+            `;
+            effSelect.value = item.effect === 'buzzing' ? 'buzzing' : 'falling';
+
+            const row = document.createElement('div');
+            row.className = 'emoji-edit-row';
+
+            const sizeInput = document.createElement('input');
+            sizeInput.type = 'number';
+            sizeInput.min = '32';
+            sizeInput.max = '420';
+            sizeInput.step = '10';
+            sizeInput.value = item.size;
+            sizeInput.title = 'Kích thước (px)';
+
+            const countInput = document.createElement('input');
+            countInput.type = 'number';
+            countInput.min = '1';
+            countInput.max = '12';
+            countInput.step = '1';
+            countInput.value = item.count;
+            countInput.title = 'Số lượng mỗi lần chat';
+
+            row.append(sizeInput, countInput);
+
+            const actions = document.createElement('div');
+            actions.className = 'btn-group';
+
+            const btnSave = document.createElement('button');
+            btnSave.type = 'button';
+            btnSave.className = 'btn btn-sm btn-primary';
+            btnSave.textContent = '💾 Lưu';
+            btnSave.addEventListener('click', async () => {
+                try {
+                    const res = await apiJson(`/api/admin/emoji/item/${encodeURIComponent(item.id)}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                            keyword: kwInput.value.trim(),
+                            effect: effSelect.value,
+                            size: parseInt(sizeInput.value, 10) || 110,
+                            count: parseInt(countInput.value, 10) || 1
+                        })
+                    });
+                    editingEmojiId = null;
+                    if (res.data) renderEmojiList(res.data);
+                    showToast(`Đã cập nhật Emoji "${res.item?.keyword || item.keyword}"!`);
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+
+            const btnCancel = document.createElement('button');
+            btnCancel.type = 'button';
+            btnCancel.className = 'btn btn-sm btn-ghost';
+            btnCancel.textContent = 'Hủy';
+            btnCancel.addEventListener('click', () => {
+                editingEmojiId = null;
+                renderEmojiList(cachedEmojiConfig);
+            });
+
+            actions.append(btnSave, btnCancel);
+            form.append(kwInput, effSelect, row, actions);
+            info.appendChild(form);
+        } else {
+            const kw = document.createElement('div');
+            kw.className = 'emoji-card-kw';
+            kw.textContent = item.keyword;
+
+            const meta = document.createElement('div');
+            meta.className = 'emoji-card-meta';
+            const effLabel = item.effect === 'buzzing' ? '⚡ Buzzing' : '🍂 Falling';
+            meta.textContent = `${effLabel} • ${item.size}px • ×${item.count}`;
+
+            const actions = document.createElement('div');
+            actions.className = 'btn-group';
+
+            const btnTest = document.createElement('button');
+            btnTest.type = 'button';
+            btnTest.className = 'btn btn-sm btn-secondary';
+            btnTest.textContent = '🧪 Test';
+            btnTest.addEventListener('click', async () => {
+                try {
+                    await apiJson('/api/admin/emoji/test', {
+                        method: 'POST',
+                        body: JSON.stringify({ id: item.id })
+                    });
+                    showToast(`Đã bắn thử "${item.keyword}" lên OBS!`);
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+
+            const btnEdit = document.createElement('button');
+            btnEdit.type = 'button';
+            btnEdit.className = 'btn btn-sm btn-ghost';
+            btnEdit.textContent = '✏️ Sửa';
+            btnEdit.addEventListener('click', () => {
+                editingEmojiId = item.id;
+                renderEmojiList(cachedEmojiConfig);
+            });
+
+            const btnDel = document.createElement('button');
+            btnDel.type = 'button';
+            btnDel.className = 'btn btn-sm btn-ghost';
+            btnDel.textContent = '🗑️ Xóa';
+            btnDel.addEventListener('click', async () => {
+                try {
+                    const res = await apiJson(`/api/admin/emoji/item/${encodeURIComponent(item.id)}`, {
+                        method: 'DELETE'
+                    });
+                    if (res.data) renderEmojiList(res.data);
+                    showToast(`Đã xóa "${item.keyword}"!`);
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+
+            actions.append(btnTest, btnEdit, btnDel);
+            info.append(kw, meta, actions);
+        }
+
+        card.append(thumb, info);
+        grid.appendChild(card);
+    });
+}
+
+async function loadEmojiConfig() {
+    try {
+        const res = await apiJson('/api/admin/emoji');
+        if (res.data) renderEmojiList(res.data);
+    } catch (_) {}
+}
+
+document.getElementById('btn-open-emoji')?.addEventListener('click', () => {
+    const url = currentStatus?.widgets?.emoji || '/emoji/index.html';
+    window.open(url, '_blank');
+});
+
+document.getElementById('emoji-enabled')?.addEventListener('change', async (e) => {
+    try {
+        const res = await apiJson('/api/admin/emoji/toggle', {
+            method: 'PUT',
+            body: JSON.stringify({ enabled: e.target.checked })
+        });
+        if (res.data) renderEmojiList(res.data);
+        showToast(e.target.checked ? 'Đã bật hiệu ứng Emoji chat!' : 'Đã tạm tắt hiệu ứng Emoji chat.');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
+
+document.getElementById('btn-emoji-add')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-emoji-add');
+    const keyword = (document.getElementById('emoji-keyword')?.value || '').trim();
+    const effect = document.getElementById('emoji-effect')?.value || 'falling';
+    const size = Math.max(32, parseInt(document.getElementById('emoji-size')?.value, 10) || 110);
+    const count = Math.max(1, parseInt(document.getElementById('emoji-count')?.value, 10) || 1);
+    const manualSrc = (document.getElementById('emoji-src-input')?.value || '').trim();
+
+    if (!keyword) {
+        showToast('Vui lòng nhập từ khóa (VD: flower)!', 'error');
+        return;
+    }
+    if (!pendingEmojiUpload && !manualSrc) {
+        showToast('Vui lòng chọn file ảnh/GIF hoặc nhập emoji!', 'error');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang lưu...';
+    try {
+        let src = manualSrc;
+        let mediaType = /^(https?:\/\/|\/|data:image\/)/i.test(manualSrc) ? 'image' : 'emoji';
+
+        if (pendingEmojiUpload) {
+            const upRes = await apiJson('/api/admin/emoji/upload', {
+                method: 'POST',
+                body: JSON.stringify(pendingEmojiUpload)
+            });
+            src = upRes.url;
+            mediaType = 'image';
+        }
+
+        const res = await apiJson('/api/admin/emoji/item', {
+            method: 'POST',
+            body: JSON.stringify({ keyword, mediaType, src, effect, size, count })
+        });
+        if (res.data) renderEmojiList(res.data);
+
+        // Reset form
+        pendingEmojiUpload = null;
+        document.getElementById('emoji-file-input').value = '';
+        document.getElementById('emoji-src-input').value = '';
+        document.getElementById('emoji-keyword').value = '';
+        renderEmojiPreview();
+        showToast(`Đã thêm Emoji "${keyword}"!`);
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '➕ Thêm Emoji';
+    }
+});
+
 socket.on('update_top_chatter', (top1) => {
     renderTopChatterStatus(top1);
 });
@@ -1379,6 +1774,7 @@ async function init() {
             loadEnvConfig(),
             loadVersionInfo(),
             loadPredictState(),
+            loadEmojiConfig(),
             apiJson('/api/admin/top-chatter').then((d) => renderTopChatterStatus(d.top1)).catch(() => {})
         ]);
     } catch (err) {
