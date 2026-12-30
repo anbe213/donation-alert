@@ -419,9 +419,14 @@ function updateCountdownAdjustPreview() {
     const sign = Number(document.getElementById('cd-adjust-sign')?.value) < 0 ? -1 : 1;
     const h = Math.max(0, parseInt(document.getElementById('cd-adjust-hours')?.value, 10) || 0);
     const m = Math.max(0, parseInt(document.getElementById('cd-adjust-minutes')?.value, 10) || 0);
-    const curSec = parseHMS(curStr);
+    const baseSec = parseHMS(curStr);
+    const realStart = cachedConfigs.countdown?.real_start_time
+        ? new Date(cachedConfigs.countdown.real_start_time).getTime()
+        : 0;
+    const elapsed = realStart > 0 ? Math.max(0, Math.floor((Date.now() - realStart) / 1000)) : 0;
+    const curSec = Math.max(0, baseSec - elapsed);
     const nextSec = Math.max(0, curSec + sign * (h * 3600 + m * 60));
-    prevEl.innerHTML = `Mốc hiện tại: <code>${formatHMS(curSec)}</code> → Sau khi chỉnh: <strong style="color:#4ade80;">${formatHMS(nextSec)}</strong>`;
+    prevEl.innerHTML = `Còn lại hiện tại: <code>${formatHMS(curSec)}</code> → Sau khi chỉnh: <strong style="color:#4ade80;">${formatHMS(nextSec)}</strong>`;
 }
 
 ['cd-end', 'cd-adjust-sign', 'cd-adjust-hours', 'cd-adjust-minutes'].forEach((id) => {

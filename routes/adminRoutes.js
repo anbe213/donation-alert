@@ -460,7 +460,7 @@ function createAdminRouter(io, lifecycle = {}) {
         }
     });
 
-    // Cộng / trừ giờ thủ công cho Subathon Countdown (cập nhật mốc kết thúc end)
+    // Cộng / trừ giờ thủ công cho Subathon Countdown (cập nhật thời gian còn lại hiện tại)
     router.post('/countdown/adjust', (req, res) => {
         try {
             const sign = Number(req.body?.sign) < 0 ? -1 : 1;
@@ -481,23 +481,30 @@ function createAdminRouter(io, lifecycle = {}) {
                 real_start_time: new Date().toISOString()
             });
 
+            const now = Date.now();
             const parts = String(existing.end || '00:00:00').split(':').map(Number);
-            const curEndSec = (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
-            const newEndSec = Math.max(0, curEndSec + deltaSec);
+            const baseRemainingSec = (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+            let elapsed = 0;
+            if (existing.real_start_time) {
+                elapsed = Math.max(0, Math.floor((now - new Date(existing.real_start_time).getTime()) / 1000));
+            }
+            const curRemainingSec = Math.max(0, baseRemainingSec - elapsed);
+            const newRemainingSec = Math.max(0, curRemainingSec + deltaSec);
 
-            const h = Math.floor(newEndSec / 3600);
-            const m = Math.floor((newEndSec % 3600) / 60);
-            const s = Math.floor(newEndSec % 60);
+            const h = Math.floor(newRemainingSec / 3600);
+            const m = Math.floor((newRemainingSec % 3600) / 60);
+            const s = Math.floor(newRemainingSec % 60);
             const newEndStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 
             const updated = {
                 ...existing,
-                end: newEndStr
+                end: newEndStr,
+                real_start_time: new Date(now).toISOString()
             };
             fs.writeFileSync(PATHS.countdown, JSON.stringify(updated, null, 2), 'utf8');
             io.emit('update_countdown', updated);
             const signStr = sign > 0 ? '+' : '-';
-            console.log(`⏱️ [Countdown] Đã ${sign > 0 ? 'cộng' : 'trừ'} thủ công ${signStr}${hours}h ${minutes}p → Mốc kết thúc mới: ${newEndStr}`);
+            console.log(`⏱️ [Countdown] Đã ${sign > 0 ? 'cộng' : 'trừ'} thủ công ${signStr}${hours}h ${minutes}p → Thời gian còn lại mới: ${newEndStr}`);
             res.json({ ok: true, data: updated });
         } catch (err) {
             res.status(500).json({ ok: false, error: err.message });

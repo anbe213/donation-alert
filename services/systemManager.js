@@ -159,14 +159,14 @@ class SystemManager {
                     if (fs.existsSync(COUNTDOWN_PATH)) {
                         const cdData = JSON.parse(fs.readFileSync(COUNTDOWN_PATH, 'utf8'));
                         if (cdData.real_start_time) {
-                            const startSec = parseTime(cdData.start);
+                            const endSec = parseTime(cdData.end);
                             const realStart = new Date(cdData.real_start_time).getTime();
                             const now = Date.now();
                             const elapsed = Math.floor((now - realStart) / 1000);
 
                             if (elapsed >= 60) {
-                                const newStartSec = startSec + elapsed;
-                                cdData.start = formatTime(newStartSec);
+                                const newRemainingSec = Math.max(0, endSec - elapsed);
+                                cdData.end = formatTime(newRemainingSec);
                                 cdData.real_start_time = new Date(now).toISOString();
                                 fs.writeFileSync(COUNTDOWN_PATH, JSON.stringify(cdData, null, 2), 'utf8');
                                 if (this.io) {

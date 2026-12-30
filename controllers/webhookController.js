@@ -442,25 +442,31 @@ const processDonationInBackground = async (tx, currentEventId, io, alertConfig, 
                     
                     let addedMinutes = (donationInfo.amount / 100000) * incrementPerHundred;
                     let addedSeconds = Math.floor(addedMinutes * 60);
-                    
-                    let endSeconds = parseTime(cdData.end);
-                    endSeconds += addedSeconds;
-                    
+
+                    const now = Date.now();
+                    let elapsed = 0;
+                    if (cdData.real_start_time) {
+                        elapsed = Math.max(0, Math.floor((now - new Date(cdData.real_start_time).getTime()) / 1000));
+                    }
+                    let currentRemaining = Math.max(0, parseTime(cdData.end) - elapsed);
+                    let newRemaining = currentRemaining + addedSeconds;
+
                     // Kiểm tra giới hạn (limit)
                     if (cdData.limit && cdData.limit.trim() !== "") {
                         let limitSeconds = parseTime(cdData.limit);
-                        if (endSeconds > limitSeconds) {
-                            endSeconds = limitSeconds;
+                        if (limitSeconds > 0 && newRemaining > limitSeconds) {
+                            newRemaining = limitSeconds;
                         }
                     }
-                    
-                    cdData.end = formatTime(endSeconds);
-                    
+
+                    cdData.end = formatTime(newRemaining);
+                    cdData.real_start_time = new Date(now).toISOString();
+
                     // Lưu lại file
                     fs.writeFileSync(cdPath, JSON.stringify(cdData, null, 2), 'utf8');
                     // Báo cho Frontend
                     io.emit('update_countdown', cdData);
-                    console.log(`[Webhook] Đã cộng thêm ${addedMinutes.toFixed(2)} phút vào Countdown! (End mới: ${cdData.end})`);
+                    console.log(`[Webhook] Đã cộng thêm ${addedMinutes.toFixed(2)} phút vào Countdown! (Thời gian còn lại mới: ${cdData.end})`);
                 }
             }
         } catch (err) {

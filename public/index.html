@@ -515,20 +515,17 @@
                         <label>Tiêu đề</label>
                         <input type="text" id="cd-title">
                     </div>
-                    <div class="form-row-3">
+                    <div class="form-row-2">
                         <div class="field">
-                            <label>Thời gian đã chạy (<code>HH:MM:SS</code>)</label>
-                            <input type="text" id="cd-start" placeholder="00:00:00">
-                        </div>
-                        <div class="field">
-                            <label>Mốc kết thúc (<code>HH:MM:SS</code>)</label>
+                            <label>Thời gian đếm ngược còn lại (<code>HH:MM:SS</code>)</label>
                             <input type="text" id="cd-end" placeholder="04:00:00">
                         </div>
                         <div class="field">
-                            <label>Giới hạn tối đa (<code>HH:MM:SS</code>)</label>
+                            <label>Giới hạn tối đa (<code>HH:MM:SS</code>, bỏ trống = không giới hạn)</label>
                             <input type="text" id="cd-limit" placeholder="18:00:00">
                         </div>
                     </div>
+                    <input type="hidden" id="cd-start" value="00:00:00">
                     <div class="form-row-2">
                         <div class="field">
                             <label>Số phút cộng thêm mỗi 100.000đ</label>
@@ -545,7 +542,7 @@
                     <div class="card-header">
                         <div>
                             <h2>➕/➖ Cộng trừ giờ thủ công</h2>
-                            <p class="muted" style="margin-top: 2px;">Chọn cộng hoặc trừ thời gian cho mốc kết thúc (<code>end</code>), xem trước rồi bấm <strong>Xác nhận</strong> để áp dụng ngay lên OBS.</p>
+                            <p class="muted" style="margin-top: 2px;">Chọn cộng hoặc trừ vào thời gian đếm ngược hiện tại, xem trước rồi bấm <strong>Xác nhận</strong> để áp dụng ngay lên OBS.</p>
                         </div>
                     </div>
                     <div class="form-row-3" style="align-items: end;">

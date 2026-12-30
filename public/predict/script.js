@@ -74,9 +74,22 @@ function formatMMSS(msRemaining) {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function formatRate(rate) {
-    if (!rate || rate <= 0) return '—';
-    return `x${Number(rate).toFixed(2)}`;
+function renderRateBadge(el, rate) {
+    if (!el) return;
+    const hasRate = Boolean(rate && rate > 0);
+    const val = hasRate ? Number(rate).toFixed(2) : '—';
+    el.classList.toggle('is-empty', !hasRate);
+    el.innerHTML = `
+        <div class="unit-slot">
+            <div class="unit-sprite-wrap"><img class="rate-unit-icon" src="assets/pit_lord.webp" alt="Pit Lord"></div>
+            <span class="unit-count">1</span>
+        </div>
+        <span class="rate-sep">:</span>
+        <div class="unit-slot">
+            <div class="unit-sprite-wrap"><img class="rate-unit-icon" src="assets/demon.webp" alt="Demon"></div>
+            <span class="unit-count demon-count">${val}</span>
+        </div>
+    `;
 }
 
 // ===== Render trạng thái Predict & Phát thưởng =====
@@ -167,19 +180,12 @@ function renderPredictionCard() {
     document.getElementById('label-a').textContent = pred.optionA;
     document.getElementById('label-b').textContent = pred.optionB;
 
-    document.getElementById('rate-a').textContent = formatRate(pred.rateA);
-    document.getElementById('rate-b').textContent = formatRate(pred.rateB);
-    document.getElementById('pool-a').textContent = `${Number(pred.poolA || 0).toLocaleString('vi-VN')} demon`;
-    document.getElementById('pool-b').textContent = `${Number(pred.poolB || 0).toLocaleString('vi-VN')} demon`;
+    renderRateBadge(document.getElementById('rate-a'), pred.rateA);
+    renderRateBadge(document.getElementById('rate-b'), pred.rateB);
+    document.getElementById('pool-a').textContent = `${Number(pred.poolA || 0).toLocaleString('vi-VN')} Pit Lord`;
+    document.getElementById('pool-b').textContent = `${Number(pred.poolB || 0).toLocaleString('vi-VN')} Pit Lord`;
     document.getElementById('count-a').textContent = `${pred.countA || 0} người`;
     document.getElementById('count-b').textContent = `${pred.countB || 0} người`;
-
-    const pctA = pred.pctA ?? 50;
-    const pctB = pred.pctB ?? 50;
-    document.getElementById('bar-fill-a').style.width = `${Math.max(8, Math.min(92, pctA))}%`;
-    document.getElementById('bar-fill-b').style.width = `${Math.max(8, Math.min(92, pctB))}%`;
-    document.getElementById('bar-pct-a').textContent = `${pctA}%`;
-    document.getElementById('bar-pct-b').textContent = `${pctB}%`;
 
     const sideBoxA = document.getElementById('side-box-a');
     const sideBoxB = document.getElementById('side-box-b');
@@ -233,7 +239,7 @@ function updatePredictionTimerAndFooter() {
     } else if (pred.status === 'cancelled') {
         pill.classList.add('status-cancelled');
         pill.textContent = '↩️ ĐÃ HỦY';
-        footer.innerHTML = 'Kèo đã bị hủy — toàn bộ demon đã được hoàn trả.';
+        footer.innerHTML = 'Sidezone bị lỗi — toàn bộ demon đã được hoàn trả.';
     }
 }
 
