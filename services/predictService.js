@@ -19,6 +19,8 @@ const FIRST_CHAT_BONUS = 20;
 const CHAT_REWARD_AMOUNT = 5;
 const CHAT_COOLDOWN_MS = 10 * 60 * 1000; // 10 phút
 const GIVEAWAY_DURATION_MS = 2 * 60 * 1000; // 2 phút
+const SEED_POOL_PER_SIDE = 50; // Quỹ khởi đầu của hệ thống: 50 demon mỗi bên A & B
+const PREDICT_FEE_RATE = 0.10; // Phí 10% trên toàn bộ tổng quỹ (nhận về 90% tổng quỹ)
 
 // Theo dõi phiên stream hiện tại (trong bộ nhớ, reset khi bấm Reset phiên hoặc restart)
 const firstChatClaimed = new Set();
@@ -154,32 +156,40 @@ function clearGiveawayTimer() {
 }
 
 function computePoolStats(bets = currentBets) {
-    let poolA = 0;
-    let poolB = 0;
+    let userPoolA = 0;
+    let userPoolB = 0;
     let countA = 0;
     let countB = 0;
 
     for (const b of bets) {
         const amt = Number(b.amount) || 0;
         if (b.side === 'A') {
-            poolA += amt;
+            userPoolA += amt;
             countA += 1;
         } else if (b.side === 'B') {
-            poolB += amt;
+            userPoolB += amt;
             countB += 1;
         }
     }
 
+    const poolA = SEED_POOL_PER_SIDE + userPoolA;
+    const poolB = SEED_POOL_PER_SIDE + userPoolB;
     const totalPool = poolA + poolB;
+    const netTotalPool = totalPool * (1 - PREDICT_FEE_RATE);
     const pctA = totalPool > 0 ? Math.round((poolA / totalPool) * 100) : 50;
     const pctB = totalPool > 0 ? 100 - pctA : 50;
-    const rateA = poolA > 0 ? Number((totalPool / poolA).toFixed(2)) : 0;
-    const rateB = poolB > 0 ? Number((totalPool / poolB).toFixed(2)) : 0;
+    const rateA = poolA > 0 ? Number((netTotalPool / poolA).toFixed(2)) : 0;
+    const rateB = poolB > 0 ? Number((netTotalPool / poolB).toFixed(2)) : 0;
 
     return {
         poolA,
         poolB,
+        userPoolA,
+        userPoolB,
+        seedPoolPerSide: SEED_POOL_PER_SIDE,
+        feeRate: PREDICT_FEE_RATE,
         totalPool,
+        netTotalPool,
         countA,
         countB,
         pctA,
@@ -335,32 +345,27 @@ async function resolvePrediction(winnerSide, io) {
     const stats = computePoolStats(bets);
     const winPool = side === 'A' ? stats.poolA : stats.poolB;
     const totalPool = stats.totalPool;
+    const netTotalPool = stats.netTotalPool;
 
     let topWinner = null;
 
-    if (winPool === 0) {
-        // Không ai chọn bên thắng -> hoàn lại toàn bộ điểm cho người đã đặt
-        for (const bet of bets) {
-            await db.addViewerDemon(bet.channel_id, bet.amount);
-        }
-        console.log(`🏆 [Predict] Kèo #${predId} kết thúc (Bên ${side} thắng) — Không có ai chọn bên ${side}, đã hoàn điểm cho tất cả.`);
-    } else {
-        for (const bet of bets) {
-            if (bet.side !== side) continue;
-            const payout = Math.max(bet.amount, Math.floor((bet.amount / winPool) * totalPool));
+    for (const bet of bets) {
+        if (bet.side !== side) continue;
+        const payout = winPool > 0 ? Math.floor((bet.amount / winPool) * netTotalPool) : 0;
+        if (payout > 0) {
             await db.addViewerDemon(bet.channel_id, payout);
-            const profit = payout - bet.amount;
-            if (!topWinner || payout > topWinner.payout) {
-                topWinner = {
-                    name: bet.name,
-                    bet: bet.amount,
-                    payout,
-                    profit
-                };
-            }
         }
-        console.log(`🏆 [Predict] Kèo #${predId} kết thúc — Bên ${side} thắng! Tổng quỹ: ${totalPool} demon.`);
+        const profit = payout - bet.amount;
+        if (!topWinner || payout > topWinner.payout) {
+            topWinner = {
+                name: bet.name,
+                bet: bet.amount,
+                payout,
+                profit
+            };
+        }
     }
+    console.log(`🏆 [Predict] Kèo #${predId} kết thúc — Bên ${side} thắng! Tổng quỹ: ${totalPool} demon (chia sau 10% phí: ${Math.floor(netTotalPool)} demon).`);
 
     currentPrediction.status = 'resolved';
     currentPrediction.winner = side;
@@ -634,6 +639,8 @@ module.exports = {
     CHAT_REWARD_AMOUNT,
     CHAT_COOLDOWN_MS,
     GIVEAWAY_DURATION_MS,
+    SEED_POOL_PER_SIDE,
+    PREDICT_FEE_RATE,
     restoreActivePrediction,
     refreshTop5,
     getSettings,
