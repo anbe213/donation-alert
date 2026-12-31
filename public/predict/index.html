@@ -64,6 +64,15 @@
                 Gõ <strong>!farm A &lt;số&gt;</strong> hoặc <strong>!farm B &lt;số&gt;</strong> để farm • <strong>!demon</strong> để xem số demon farm được
             </div>
         </div>
+
+        <!-- Panel nhỏ Top 5 Demon (cùng vị trí dưới trái với bảng Predict, hiển thị đan xen / định kỳ) -->
+        <div id="top5-leaderboard" aria-label="Top 5 Demon">
+            <div class="top5-header">
+                <img class="top5-icon" src="assets/demon.webp" alt="Demon">
+                <span>TOP 5 DEMON</span>
+            </div>
+            <div class="top5-list" id="top5-list"></div>
+        </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>

@@ -19,6 +19,8 @@ const activeToasts = []; // [{ channelId, el, valEl, nameEl }]
 
 let latestState = null;
 let serverOffsetMs = 0;
+let idleAnchorMs = Date.now();
+let currentBottomPanel = 'none'; // 'predict' | 'leaderboard' | 'none'
 
 // ===== Ngăn xếp tối đa 3 thông báo !demon chồng nhau + hàng đợi (KHÔNG hiện lệnh !farm) =====
 function enqueueDemonLookup(payload) {
@@ -140,31 +142,24 @@ function renderState(state) {
         serverOffsetMs = state.serverTime - Date.now();
     }
 
-    renderTop5Leaderboard();
+    renderTop5Content();
     renderGiveaway();
     renderPredictionCard();
+    syncBottomPanels();
 }
 
-function renderTop5Leaderboard() {
-    if (onlyMode === 'predict') return;
-    const panel = document.getElementById('top5-leaderboard');
-    const listEl = document.getElementById('top5-list');
-    if (!panel || !listEl) return;
-
+function hasLeaderboardData() {
+    if (onlyMode === 'predict') return false;
     const enabled = latestState?.settings?.show_leaderboard !== false;
+    const rows = Array.isArray(latestState?.top5) ? latestState.top5 : [];
+    return enabled && rows.length > 0;
+}
+
+function renderTop5Content() {
+    const listEl = document.getElementById('top5-list');
+    if (!listEl) return;
+
     const rows = Array.isArray(latestState?.top5) ? latestState.top5.slice(0, 5) : [];
-
-    if (!enabled || rows.length === 0) {
-        panel.classList.remove('visible');
-        setTimeout(() => {
-            const stillHidden = latestState?.settings?.show_leaderboard === false
-                || !Array.isArray(latestState?.top5)
-                || latestState.top5.length === 0;
-            if (stillHidden) panel.classList.remove('mounted');
-        }, 360);
-        return;
-    }
-
     listEl.innerHTML = '';
     const medals = ['🥇', '🥈', '🥉'];
     rows.forEach((row, idx) => {
@@ -186,13 +181,6 @@ function renderTop5Leaderboard() {
         div.append(rank, name, val);
         listEl.appendChild(div);
     });
-
-    if (!panel.classList.contains('mounted')) {
-        panel.classList.add('mounted');
-        requestAnimationFrame(() => panel.classList.add('visible'));
-    } else {
-        panel.classList.add('visible');
-    }
 }
 
 function renderGiveaway() {
@@ -213,60 +201,109 @@ function renderGiveaway() {
     banner.classList.add('visible');
 }
 
-function shouldShowPredictCard() {
+function getDesiredBottomPanel() {
     const pred = latestState?.prediction;
-    if (!latestState?.visible || !pred) return false;
-
-    const cfg = latestState.settings || {};
+    const cfg = latestState?.settings || {};
     const nowServer = Date.now() + serverOffsetMs;
+    const canShowLb = hasLeaderboardData();
 
-    if (pred.status === 'locked') {
-        const showSec = Number(cfg.locked_show_seconds ?? 10);
-        const intervalSec = Number(cfg.locked_interval_seconds ?? 30);
-        if (showSec > 0 && intervalSec > showSec) {
+    const showSec = Math.max(0, Number(cfg.locked_show_seconds ?? 10));
+    const intervalSec = Math.max(0, Number(cfg.locked_interval_seconds ?? 30));
+
+    // 1. Khi có kèo Predict đang được phép hiển thị
+    if (latestState?.visible && pred) {
+        // Kèo đang mở -> luôn hiện bảng Predict
+        if (pred.status === 'open') {
+            return 'predict';
+        }
+
+        // Kèo đã khóa Sidezone -> đan xen: lần này bảng Predict, lần sau bảng Leaderboard, rồi lặp lại
+        if (pred.status === 'locked') {
             const anchor = pred.lockedAt || nowServer;
             const elapsedMs = Math.max(0, nowServer - anchor);
-            const posMs = elapsedMs % (intervalSec * 1000);
-            return posMs < showSec * 1000;
+
+            if (showSec > 0 && intervalSec > showSec) {
+                const cycleMs = intervalSec * 1000;
+                const cycleIdx = Math.floor(elapsedMs / cycleMs);
+                const posMs = elapsedMs % cycleMs;
+                if (posMs >= showSec * 1000) return 'none';
+                if (cycleIdx % 2 === 1 && canShowLb) return 'leaderboard';
+                return 'predict';
+            }
+
+            // Nếu streamer đặt show >= interval (luôn hiện): đan xen mỗi showSec giây
+            const swapMs = Math.max(10, showSec || 10) * 1000;
+            const cycleIdx = Math.floor(elapsedMs / swapMs);
+            if (cycleIdx % 2 === 1 && canShowLb) return 'leaderboard';
+            return 'predict';
         }
-        return true;
+
+        // Kèo vừa kết thúc / hủy -> hiện kết quả trong result_display_seconds (mặc định 60s)
+        if (pred.status === 'resolved' || pred.status === 'cancelled') {
+            const resultSec = Number(cfg.result_display_seconds ?? 60);
+            if (resultSec <= 0 || !pred.resolvedAt || (nowServer - pred.resolvedAt) < resultSec * 1000) {
+                return 'predict';
+            }
+            // Hết thời gian hiện kết quả -> rơi xuống chế độ rảnh (hiện Leaderboard định kỳ)
+        }
     }
 
-    if (pred.status === 'resolved' || pred.status === 'cancelled') {
-        const resultSec = Number(cfg.result_display_seconds ?? 60);
-        if (resultSec > 0 && pred.resolvedAt) {
-            return (nowServer - pred.resolvedAt) < resultSec * 1000;
-        }
-    }
-
-    return true;
+    // 2. Không có Predict mới / bảng Predict đã tắt hẳn -> thỉnh thoảng hiện Leaderboard
+    if (!canShowLb) return 'none';
+    const idleShowMs = (showSec > 0 ? showSec : 10) * 1000;
+    const idleIntervalMs = (intervalSec > showSec && intervalSec > 0 ? intervalSec : Math.max(30, (showSec || 10) * 3)) * 1000;
+    const elapsedIdle = Math.max(0, nowServer - idleAnchorMs);
+    return (elapsedIdle % idleIntervalMs) < idleShowMs ? 'leaderboard' : 'none';
 }
 
-function syncCardVisibility() {
-    const card = document.getElementById('predict-card');
-    if (shouldShowPredictCard()) {
-        if (!card.classList.contains('mounted')) {
-            card.classList.add('mounted');
-            requestAnimationFrame(() => card.classList.add('visible'));
+function setPanelMountedVisible(el, show) {
+    if (!el) return;
+    if (show) {
+        if (!el.classList.contains('mounted')) {
+            el.classList.add('mounted');
+            requestAnimationFrame(() => el.classList.add('visible'));
         } else {
-            card.classList.add('visible');
+            el.classList.add('visible');
         }
     } else {
-        card.classList.remove('visible');
+        el.classList.remove('visible');
         setTimeout(() => {
-            if (!shouldShowPredictCard()) {
-                card.classList.remove('mounted');
+            if (!el.classList.contains('visible')) {
+                el.classList.remove('mounted');
             }
-        }, 420);
+        }, 400);
+    }
+}
+
+function syncBottomPanels() {
+    const desired = getDesiredBottomPanel();
+    const card = document.getElementById('predict-card');
+    const lb = document.getElementById('top5-leaderboard');
+
+    if (desired === currentBottomPanel) {
+        // Đảm bảo DOM đúng trạng thái nếu mới load trang
+        if (desired === 'predict') setPanelMountedVisible(card, true);
+        else if (desired === 'leaderboard') setPanelMountedVisible(lb, true);
+        return;
+    }
+
+    currentBottomPanel = desired;
+
+    if (desired === 'predict') {
+        setPanelMountedVisible(lb, false);
+        setPanelMountedVisible(card, true);
+    } else if (desired === 'leaderboard') {
+        setPanelMountedVisible(card, false);
+        setPanelMountedVisible(lb, true);
+    } else {
+        setPanelMountedVisible(card, false);
+        setPanelMountedVisible(lb, false);
     }
 }
 
 function renderPredictionCard() {
     const pred = latestState?.prediction;
-    if (!pred) {
-        syncCardVisibility();
-        return;
-    }
+    if (!pred) return;
 
     document.getElementById('predict-title').textContent = pred.title;
     document.getElementById('label-a').textContent = pred.optionA;
@@ -295,7 +332,6 @@ function renderPredictionCard() {
     }
 
     updatePredictionTimerAndFooter();
-    syncCardVisibility();
 }
 
 function updatePredictionTimerAndFooter() {
@@ -343,16 +379,14 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
-// Cập nhật đồng hồ đếm ngược & chu kỳ ẩn/hiện mỗi 1 giây
+// Cập nhật đồng hồ đếm ngược & chu kỳ đan xen Predict / Leaderboard mỗi 1 giây
 setInterval(() => {
     if (!latestState) return;
     renderGiveaway();
-    if (latestState.prediction) {
-        if (latestState.prediction.status === 'open') {
-            updatePredictionTimerAndFooter();
-        }
-        syncCardVisibility();
+    if (latestState.prediction && latestState.prediction.status === 'open') {
+        updatePredictionTimerAndFooter();
     }
+    syncBottomPanels();
 }, 1000);
 
 // ===== Socket Events =====
