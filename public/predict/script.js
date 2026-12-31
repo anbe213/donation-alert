@@ -20,6 +20,8 @@ const activeToasts = []; // [{ channelId, el, valEl, nameEl }]
 let latestState = null;
 let serverOffsetMs = 0;
 let idleAnchorMs = Date.now();
+let lockedFallbackAnchorMs = null;
+let lastLockedPredId = null;
 let currentBottomPanel = 'none'; // 'predict' | 'leaderboard' | 'none'
 
 // ===== Ngăn xếp tối đa 3 thông báo !demon chồng nhau + hàng đợi (KHÔNG hiện lệnh !farm) =====
@@ -219,7 +221,14 @@ function getDesiredBottomPanel() {
 
         // Kèo đã khóa Sidezone -> đan xen: lần này bảng Predict, lần sau bảng Leaderboard, rồi lặp lại
         if (pred.status === 'locked') {
-            const anchor = pred.lockedAt || nowServer;
+            if (pred.lockedAt) {
+                lockedFallbackAnchorMs = pred.lockedAt;
+                lastLockedPredId = pred.id;
+            } else if (!lockedFallbackAnchorMs || lastLockedPredId !== pred.id) {
+                lockedFallbackAnchorMs = nowServer;
+                lastLockedPredId = pred.id;
+            }
+            const anchor = pred.lockedAt || lockedFallbackAnchorMs;
             const elapsedMs = Math.max(0, nowServer - anchor);
 
             if (showSec > 0 && intervalSec > showSec) {
@@ -237,6 +246,7 @@ function getDesiredBottomPanel() {
             if (cycleIdx % 2 === 1 && canShowLb) return 'leaderboard';
             return 'predict';
         }
+        lockedFallbackAnchorMs = null;
 
         // Kèo vừa kết thúc / hủy -> hiện kết quả trong result_display_seconds (mặc định 60s)
         if (pred.status === 'resolved' || pred.status === 'cancelled') {

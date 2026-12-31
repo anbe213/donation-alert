@@ -250,7 +250,10 @@ io.on('connection', (socket) => {
     });
 
     // Gửi trạng thái Predict & Phát thưởng khi OBS widget kết nối
-    socket.on('request_predict_init', () => {
+    socket.on('request_predict_init', async () => {
+        try {
+            await predictService.refreshTop5();
+        } catch (_) {}
         socket.emit('update_predict', predictService.getPublicState());
     });
 });

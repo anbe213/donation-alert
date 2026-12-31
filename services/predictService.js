@@ -258,6 +258,8 @@ async function restoreActivePrediction() {
             status: row.status,
             winner: row.winner || null,
             locksAt: null,
+            lockedAt: row.status === 'locked' ? Date.now() : null,
+            resolvedAt: null,
             topWinner: null
         };
         currentBets = await db.getPredictionBets(row.id);
