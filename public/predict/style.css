@@ -26,15 +26,160 @@ body {
 }
 
 /* =========================================
-   1. THANH THÔNG BÁO !DEMON PHÍA TRÊN (Hàng đợi tối thiểu 5s)
+   0. PANEL NHỎ TOP 5 DEMON LEADERBOARD (GÓC TRÊN PHẢI, HoMM3)
    ========================================= */
-#demon-toast {
-    align-self: flex-end;
+#top5-leaderboard {
+    position: absolute;
+    top: 26px;
+    right: 28px;
+    width: 268px;
+    padding: 10px 14px 11px;
+    background:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 215, 110, 0.04) 0px,
+            rgba(255, 215, 110, 0.04) 2px,
+            transparent 2px,
+            transparent 11px
+        ),
+        linear-gradient(180deg, #5c1010 0%, #370707 58%, #200303 100%);
+    border: 3px solid #d4a030;
+    border-top-color: #fce28b;
+    border-left-color: #f3c85c;
+    border-right-color: #9e6a15;
+    border-bottom-color: #6e4609;
+    border-radius: 11px;
+    box-shadow:
+        inset 0 0 0 1.5px #4a0a0a,
+        inset 0 0 0 3px rgba(250, 204, 21, 0.42),
+        0 8px 22px rgba(0, 0, 0, 0.88),
+        0 0 16px rgba(212, 160, 48, 0.28);
+    pointer-events: none;
+    display: none;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#top5-leaderboard.mounted {
+    display: block;
+}
+
+#top5-leaderboard.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+#top5-leaderboard::before,
+#top5-leaderboard::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    height: 7px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 3.5px 50%, #fef08a 0 2px, #92400e 2.6px, transparent 3px),
+        radial-gradient(circle at calc(100% - 3.5px) 50%, #fef08a 0 2px, #92400e 2.6px, transparent 3px);
+}
+#top5-leaderboard::before { top: 3px; }
+#top5-leaderboard::after { bottom: 3px; }
+
+.top5-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #fde047;
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+    border-bottom: 1.5px solid rgba(250, 204, 21, 0.38);
+    text-shadow: 0 2px 4px #000;
+}
+
+.top5-icon {
+    height: 24px;
+    width: auto;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+}
+
+.top5-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.top5-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(14, 3, 3, 0.58);
+    border: 1px solid rgba(212, 160, 48, 0.28);
+    font-size: 15px;
+    font-weight: 700;
+    text-shadow: 0 1px 3px #000;
+}
+
+.top5-row.rank-1 {
+    background: rgba(180, 120, 12, 0.24);
+    border-color: rgba(253, 224, 71, 0.65);
+}
+
+.top5-rank {
+    width: 24px;
+    flex-shrink: 0;
+    text-align: center;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: #f3e0b5;
+}
+
+.top5-name {
+    flex: 1;
+    min-width: 0;
+    color: #fef3c7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.top5-val {
+    flex-shrink: 0;
+    font-family: 'Roboto', 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fef08a;
+    background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+    border: 1px solid rgba(234, 179, 8, 0.75);
+    border-radius: 5px;
+    padding: 1px 7px;
+}
+
+/* =========================================
+   1. NGĂN XẾP TỐI ĐA 3 THÔNG BÁO !DEMON PHÍA TRÊN (Tối thiểu 5s/người)
+   ========================================= */
+#demon-toast-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    width: 100%;
+}
+
+.demon-toast-item {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     max-width: 100%;
-    padding: 7px 16px;
+    padding: 6px 15px;
     background:
         repeating-linear-gradient(
             135deg,
@@ -54,20 +199,20 @@ body {
         inset 0 0 0 1.5px #4a0a0a,
         0 6px 18px rgba(0, 0, 0, 0.85),
         0 0 16px rgba(212, 160, 48, 0.35);
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     text-shadow: 0 2px 4px #000;
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
-    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(10px) scale(0.95);
+    transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#demon-toast.visible {
+.demon-toast-item.visible {
     opacity: 1;
     transform: translateY(0) scale(1);
 }
 
-#demon-toast-avatar {
+.demon-toast-avatar {
     width: 24px;
     height: 24px;
     border-radius: 50%;
@@ -81,7 +226,7 @@ body {
     flex-shrink: 0;
 }
 
-#demon-toast-name {
+.demon-toast-name {
     color: #fef08a;
     max-width: 220px;
     white-space: nowrap;
@@ -92,12 +237,12 @@ body {
 .demon-toast-sep {
     color: #e7d3a8;
     font-weight: 600;
-    font-size: 16px;
+    font-size: 15.5px;
 }
 
-#demon-toast-val {
+.demon-toast-val {
     font-family: 'Roboto', 'Segoe UI', sans-serif;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 800;
     color: #fef08a;
     background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);

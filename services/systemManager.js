@@ -120,6 +120,7 @@ class SystemManager {
                 like: `${baseUrl}/like/index.html`,
                 decor: `${baseUrl}/decor/index.html`,
                 predict: `${baseUrl}/predict/index.html`,
+                leaderboard: `${baseUrl}/predict/leaderboard.html`,
                 emoji: `${baseUrl}/emoji/index.html`
             }
         };

@@ -6,7 +6,12 @@ const PREDICT_CONFIG_PATH = path.join(__dirname, '..', 'public/predict/predict.j
 const DEFAULT_SETTINGS = {
     locked_show_seconds: 10,
     locked_interval_seconds: 30,
-    result_display_seconds: 60
+    result_display_seconds: 60,
+    starting_demon: 20,
+    first_chat_bonus: 20,
+    chat_reward_amount: 5,
+    chat_cooldown_minutes: 10,
+    show_leaderboard: true
 };
 
 const STARTING_DEMON = 20;
@@ -23,19 +28,43 @@ const channelLocks = new Map();
 // Trạng thái kèo Predict hiện tại
 let currentPrediction = null; // { id, title, optionA, optionB, status: 'open'|'locked'|'resolved'|'cancelled', winner, locksAt, createdAt, topWinner }
 let currentBets = []; // [{ channel_id, name, side, amount }]
+let cachedTop5 = []; // Top 5 viewer có số demon cao nhất cho OBS leaderboard
 let widgetVisible = false;
 let lockTimer = null;
 let resultAutoHideTimer = null;
 
+function parseBoundedInt(val, fallback, min, max) {
+    const n = parseInt(val, 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+}
+
 function normalizeSettings(raw = {}) {
-    const showSec = Math.max(0, Math.min(3600, parseInt(raw.locked_show_seconds, 10)));
-    const intervalSec = Math.max(0, Math.min(3600, parseInt(raw.locked_interval_seconds, 10)));
-    const resultSec = Math.max(0, Math.min(3600, parseInt(raw.result_display_seconds, 10)));
     return {
-        locked_show_seconds: Number.isFinite(showSec) ? showSec : DEFAULT_SETTINGS.locked_show_seconds,
-        locked_interval_seconds: Number.isFinite(intervalSec) ? intervalSec : DEFAULT_SETTINGS.locked_interval_seconds,
-        result_display_seconds: Number.isFinite(resultSec) ? resultSec : DEFAULT_SETTINGS.result_display_seconds
+        locked_show_seconds: parseBoundedInt(raw.locked_show_seconds, DEFAULT_SETTINGS.locked_show_seconds, 0, 3600),
+        locked_interval_seconds: parseBoundedInt(raw.locked_interval_seconds, DEFAULT_SETTINGS.locked_interval_seconds, 0, 3600),
+        result_display_seconds: parseBoundedInt(raw.result_display_seconds, DEFAULT_SETTINGS.result_display_seconds, 0, 3600),
+        starting_demon: parseBoundedInt(raw.starting_demon, DEFAULT_SETTINGS.starting_demon, 0, 1000000),
+        first_chat_bonus: parseBoundedInt(raw.first_chat_bonus, DEFAULT_SETTINGS.first_chat_bonus, 0, 1000000),
+        chat_reward_amount: parseBoundedInt(raw.chat_reward_amount, DEFAULT_SETTINGS.chat_reward_amount, 0, 1000000),
+        chat_cooldown_minutes: parseBoundedInt(raw.chat_cooldown_minutes, DEFAULT_SETTINGS.chat_cooldown_minutes, 1, 1440),
+        show_leaderboard: raw.show_leaderboard !== false
     };
+}
+
+async function refreshTop5() {
+    try {
+        const rows = await db.getTopViewers(5);
+        cachedTop5 = rows.map((r) => ({
+            channel_id: r.channel_id,
+            name: r.name,
+            avatar: r.avatar || '',
+            demon: Number(r.demon) || 0
+        }));
+    } catch (e) {
+        console.warn('[Predict] Lỗi tải Top 5 Demon:', e.message);
+    }
+    return cachedTop5;
 }
 
 function getSettings() {
@@ -54,7 +83,7 @@ function saveSettings(partial, io) {
     const merged = normalizeSettings({ ...getSettings(), ...(partial || {}) });
     fs.writeFileSync(PREDICT_CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf8');
     console.log(
-        `⚙️ [Predict] Đã lưu cài đặt hiển thị (khóa: ${merged.locked_show_seconds}s/${merged.locked_interval_seconds}s, kết quả: ${merged.result_display_seconds}s).`
+        `⚙️ [Predict] Đã lưu cài đặt (khóa: ${merged.locked_show_seconds}s/${merged.locked_interval_seconds}s, kết quả: ${merged.result_display_seconds}s | mới: ${merged.starting_demon}, đầu phiên: +${merged.first_chat_bonus}, chat: +${merged.chat_reward_amount}/${merged.chat_cooldown_minutes}p).`
     );
     emitState(io);
     return merged;
@@ -169,6 +198,7 @@ function getPublicState() {
         visible: widgetVisible,
         serverTime: now,
         settings: getSettings(),
+        top5: cachedTop5,
         prediction: currentPrediction
             ? {
                 id: currentPrediction.id,
@@ -207,6 +237,7 @@ function emitState(io) {
 
 async function restoreActivePrediction() {
     try {
+        await refreshTop5();
         const row = await db.getActivePredictionRow();
         if (!row) return;
         currentPrediction = {
@@ -338,6 +369,7 @@ async function resolvePrediction(winnerSide, io) {
     currentPrediction.topWinner = topWinner;
     currentBets = bets;
     await db.updatePredictionStatus(predId, 'resolved', side);
+    await refreshTop5();
 
     scheduleResultAutoHide(io);
     emitState(io);
@@ -363,6 +395,7 @@ async function cancelPrediction(io) {
     currentPrediction.topWinner = null;
     currentBets = bets;
     await db.updatePredictionStatus(predId, 'cancelled', null);
+    await refreshTop5();
 
     console.log(`↩️ [Predict] Đã hủy kèo #${predId} và hoàn trả điểm cho ${bets.length} người xem.`);
     scheduleResultAutoHide(io);
@@ -439,22 +472,35 @@ async function handleChatMessage({ channelId, name, avatar = '', text = '' }, io
     if (!safeChannelId || !safeName) return null;
 
     return runWithChannelLock(safeChannelId, async () => {
-        // 1. Tạo hoặc cập nhật viewer (mặc định người mới có 20 demon)
-        let viewer = await db.ensureViewer(safeChannelId, safeName, avatar, STARTING_DEMON);
-        let earnedTotal = 0;
+        const cfg = getSettings();
+        const startDemon = cfg.starting_demon;
+        const firstBonus = cfg.first_chat_bonus;
+        const chatReward = cfg.chat_reward_amount;
+        const cooldownMs = Math.max(1, cfg.chat_cooldown_minutes) * 60 * 1000;
 
-        // 2. Thưởng chat đầu phiên (+20 demon) hoặc cooldown 10 phút (+5 demon)
+        // 1. Tạo hoặc cập nhật viewer (điểm khởi đầu theo cấu hình)
+        let viewer = await db.ensureViewer(safeChannelId, safeName, avatar, startDemon);
+        let earnedTotal = 0;
+        let balanceChanged = Boolean(viewer.isNew);
+
+        // 2. Thưởng chat đầu phiên hoặc theo chu kỳ cooldown (phút)
         if (!firstChatClaimed.has(safeChannelId)) {
             firstChatClaimed.add(safeChannelId);
             lastChatRewardAt.set(safeChannelId, nowMs);
-            viewer = await db.addViewerDemon(safeChannelId, FIRST_CHAT_BONUS);
-            earnedTotal += FIRST_CHAT_BONUS;
+            if (firstBonus > 0) {
+                viewer = await db.addViewerDemon(safeChannelId, firstBonus);
+                earnedTotal += firstBonus;
+                balanceChanged = true;
+            }
         } else {
             const lastAt = lastChatRewardAt.get(safeChannelId) || 0;
-            if (nowMs - lastAt >= CHAT_COOLDOWN_MS) {
+            if (nowMs - lastAt >= cooldownMs) {
                 lastChatRewardAt.set(safeChannelId, nowMs);
-                viewer = await db.addViewerDemon(safeChannelId, CHAT_REWARD_AMOUNT);
-                earnedTotal += CHAT_REWARD_AMOUNT;
+                if (chatReward > 0) {
+                    viewer = await db.addViewerDemon(safeChannelId, chatReward);
+                    earnedTotal += chatReward;
+                    balanceChanged = true;
+                }
             }
         }
 
@@ -464,12 +510,16 @@ async function handleChatMessage({ channelId, name, avatar = '', text = '' }, io
             giveaway.claimedIds.add(safeChannelId);
             viewer = await db.addViewerDemon(safeChannelId, giveaway.amount);
             earnedTotal += giveaway.amount;
+            balanceChanged = true;
             claimedGiveaway = true;
-            emitState(io);
         }
 
         // 4. Lệnh !demon -> chỉ phát thông báo tra cứu điểm lên hàng đợi phía trên bảng Predict
         if (/^!demon(?:\s|$)/i.test(cleanText)) {
+            if (balanceChanged) {
+                await refreshTop5();
+                emitState(io);
+            }
             const lookupPayload = {
                 channelId: safeChannelId,
                 name: viewer.name,
@@ -495,18 +545,27 @@ async function handleChatMessage({ channelId, name, avatar = '', text = '' }, io
                 const existingBet = await db.getViewerBet(currentPrediction.id, safeChannelId);
                 if (existingBet && existingBet.side !== side) {
                     console.log(`⚠️ [Predict] ${viewer.name} đã farm bên ${existingBet.side}, không thể đổi sang bên ${side}.`);
+                    if (balanceChanged) {
+                        await refreshTop5();
+                        emitState(io);
+                    }
                     return { action: 'bet_rejected_opposite', viewer, earnedTotal, claimedGiveaway };
                 }
 
                 const deducted = await db.deductViewerDemonAtomic(safeChannelId, amount);
                 if (!deducted) {
                     console.log(`⚠️ [Predict] ${viewer.name} không đủ demon để farm ${amount} (hiện có ${viewer.demon}).`);
+                    if (balanceChanged) {
+                        await refreshTop5();
+                        emitState(io);
+                    }
                     return { action: 'bet_rejected_balance', viewer, earnedTotal, claimedGiveaway };
                 }
 
                 await db.upsertPredictionBet(currentPrediction.id, safeChannelId, viewer.name, side, amount);
                 currentBets = await db.getPredictionBets(currentPrediction.id);
                 viewer = await db.getViewer(safeChannelId);
+                await refreshTop5();
 
                 console.log(`🎲 [Predict] ${viewer.name} vừa !farm ${side} ${amount} demon (còn ${viewer.demon}).`);
                 emitState(io);
@@ -514,11 +573,16 @@ async function handleChatMessage({ channelId, name, avatar = '', text = '' }, io
             }
         }
 
+        if (balanceChanged || claimedGiveaway) {
+            await refreshTop5();
+            emitState(io);
+        }
+
         return { action: 'chat', viewer, earnedTotal, claimedGiveaway };
     });
 }
 
-async function adjustViewerDemon({ channelId, delta, setAmount }) {
+async function adjustViewerDemon({ channelId, delta, setAmount }, io = null) {
     const safeId = String(channelId || '').trim();
     if (!safeId) {
         throw new Error('Thiếu channelId của viewer.');
@@ -544,12 +608,20 @@ async function adjustViewerDemon({ channelId, delta, setAmount }) {
         updated = await db.addViewerDemon(safeId, d);
     }
 
+    await refreshTop5();
+    emitState(io);
     console.log(`🛠️ [Demon] Admin chỉnh điểm ${updated.name}: ${oldDemon} → ${updated.demon} demon.`);
     return updated;
 }
 
 async function getAdminSnapshot() {
     const leaderboard = await db.getTopViewers(100);
+    cachedTop5 = leaderboard.slice(0, 5).map((r) => ({
+        channel_id: r.channel_id,
+        name: r.name,
+        avatar: r.avatar || '',
+        demon: Number(r.demon) || 0
+    }));
     return {
         ...getPublicState(),
         leaderboard
@@ -563,6 +635,7 @@ module.exports = {
     CHAT_COOLDOWN_MS,
     GIVEAWAY_DURATION_MS,
     restoreActivePrediction,
+    refreshTop5,
     getSettings,
     saveSettings,
     getPublicState,

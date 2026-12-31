@@ -266,6 +266,7 @@ server.listen(PORT, async () => {
     console.log(`🔗 Like Goal:     http://localhost:${PORT}/like/index.html`);
     console.log(`🔗 Decor:         http://localhost:${PORT}/decor/index.html`);
     console.log(`🔗 Predict:       http://localhost:${PORT}/predict/index.html`);
+    console.log(`🔗 Leaderboard:   http://localhost:${PORT}/predict/leaderboard.html`);
     console.log(`🔗 Emoji:         http://localhost:${PORT}/emoji/index.html`);
     console.log(`⏸️  Trạng thái: Đang chờ bấm nút START trên giao diện.`);
     console.log(`===========================================\n`);

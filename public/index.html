@@ -649,7 +649,8 @@
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-ghost" id="btn-pred-reset-session">🔄 Reset thưởng đầu phiên</button>
-                        <button type="button" class="btn btn-secondary" id="btn-open-predict">↗️ Mở xem thử</button>
+                        <button type="button" class="btn btn-secondary" id="btn-open-leaderboard">🏆 Mở Top 5</button>
+                        <button type="button" class="btn btn-secondary" id="btn-open-predict">↗️ Mở Predict</button>
                     </div>
                 </div>
 
@@ -743,8 +744,8 @@
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h2>⏱️ Cài đặt hiển thị tự động bảng Predict</h2>
-                            <p class="muted" style="margin-top: 2px;">Sau khi khóa Sidezone, bảng hiện theo chu kỳ để đỡ che màn hình; sau khi chốt sẽ hiện kết quả rồi tự ẩn (nhập <code>0</code> để giữ luôn).</p>
+                            <h2>⚙️ Cài đặt hiển thị &amp; Tỉ lệ nhận Demon</h2>
+                            <p class="muted" style="margin-top: 2px;">Chỉnh thời gian ẩn/hiện bảng Predict, nguồn OBS riêng Top 5 Demon (<code>/predict/leaderboard.html</code>) và tỉ lệ nhận demon khi chat.</p>
                         </div>
                         <button type="button" class="btn btn-primary" id="btn-pred-save-settings" style="white-space: nowrap; flex-shrink: 0;">💾 Lưu cài đặt</button>
                     </div>
@@ -762,6 +763,31 @@
                             <input type="number" id="pred-result-display" min="0" max="3600" step="10" value="60">
                         </div>
                     </div>
+                    <div class="grid-4" style="align-items: end; margin-top: 14px;">
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Demon khởi đầu (viewer mới)</label>
+                            <input type="number" id="pred-starting-demon" min="0" max="1000000" step="5" value="20">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Thưởng chat đầu phiên</label>
+                            <input type="number" id="pred-first-chat-bonus" min="0" max="1000000" step="5" value="20">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Thưởng chat duy trì (demon)</label>
+                            <input type="number" id="pred-chat-reward-amount" min="0" max="1000000" step="1" value="5">
+                        </div>
+                        <div class="field" style="margin-bottom: 0;">
+                            <label>Chu kỳ thưởng chat (phút)</label>
+                            <input type="number" id="pred-chat-cooldown-min" min="1" max="1440" step="1" value="10">
+                        </div>
+                    </div>
+                    <label class="toggle-row" style="margin-top: 14px; margin-bottom: 0;">
+                        <div>
+                            <div class="toggle-title">🏆 Hiện panel nhỏ Top 5 Demon trên OBS</div>
+                            <div class="toggle-desc">Bật/tắt hiển thị cho nguồn OBS riêng <code>http://localhost:3000/predict/leaderboard.html</code> (tự cập nhật realtime).</div>
+                        </div>
+                        <input type="checkbox" id="pred-show-leaderboard" class="switch" checked>
+                    </label>
                 </div>
 
                 <div class="card">

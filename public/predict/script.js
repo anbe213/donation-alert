@@ -1,69 +1,110 @@
 const socket = io();
 
 const DEMON_TOAST_MIN_MS = 5000; // Hiển thị tối thiểu 5 giây cho mỗi lệnh !demon
-const DEMON_TOAST_GAP_MS = 350;  // Nhịp chuyển nhẹ giữa 2 người
+const DEMON_TOAST_LEAVE_MS = 320;
+const MAX_VISIBLE_TOASTS = 3;    // Hiện đồng thời tối đa 3 thanh popup chồng nhau, nhiều hơn sẽ vào hàng đợi
+
+const urlParams = new URLSearchParams(window.location.search);
+const onlyMode = (urlParams.get('only') || '').toLowerCase(); // '' | 'leaderboard' | 'predict'
+if (onlyMode === 'leaderboard') {
+    const stageEl = document.getElementById('predict-stage');
+    if (stageEl) stageEl.style.display = 'none';
+} else if (onlyMode === 'predict') {
+    const lbEl = document.getElementById('top5-leaderboard');
+    if (lbEl) lbEl.style.display = 'none';
+}
 
 const demonQueue = [];
-let demonShowing = false;
-let demonHideTimer = null;
+const activeToasts = []; // [{ channelId, el, valEl, nameEl }]
 
 let latestState = null;
 let serverOffsetMs = 0;
 
-// ===== Hàng đợi hiển thị !demon (tối thiểu 5 giây/người, KHÔNG hiện lệnh !farm) =====
+// ===== Ngăn xếp tối đa 3 thông báo !demon chồng nhau + hàng đợi (KHÔNG hiện lệnh !farm) =====
 function enqueueDemonLookup(payload) {
-    if (!payload || !payload.name) return;
+    if (!payload || !payload.name || onlyMode === 'leaderboard') return;
 
-    // Nếu người này đang nằm sẵn trong hàng đợi -> cập nhật số demon mới nhất thay vì lặp
-    const existing = demonQueue.find((item) => item.channelId && item.channelId === payload.channelId);
-    if (existing) {
-        existing.demon = payload.demon;
-        existing.name = payload.name;
-        if (payload.avatar) existing.avatar = payload.avatar;
+    const cid = payload.channelId || payload.name;
+    const demonNum = Number(payload.demon) || 0;
+
+    // 1. Nếu người này đang hiện sẵn trên màn hình -> cập nhật số demon tại chỗ
+    const active = activeToasts.find((t) => t.channelId === cid);
+    if (active) {
+        active.nameEl.textContent = payload.name;
+        active.valEl.textContent = `${demonNum.toLocaleString('vi-VN')} demon`;
+        return;
+    }
+
+    // 2. Nếu người này đang chờ trong hàng đợi -> cập nhật số demon mới nhất
+    const queued = demonQueue.find((item) => item.channelId === cid);
+    if (queued) {
+        queued.demon = demonNum;
+        queued.name = payload.name;
+        if (payload.avatar) queued.avatar = payload.avatar;
     } else {
         demonQueue.push({
-            channelId: payload.channelId || payload.name,
+            channelId: cid,
             name: payload.name,
             avatar: payload.avatar || '',
-            demon: Number(payload.demon) || 0
+            demon: demonNum
         });
     }
 
-    if (!demonShowing) {
-        processDemonQueue();
-    }
+    drainDemonQueue();
 }
 
-function processDemonQueue() {
-    if (demonShowing || demonQueue.length === 0) return;
-    demonShowing = true;
+function drainDemonQueue() {
+    const stackEl = document.getElementById('demon-toast-stack');
+    if (!stackEl) return;
 
-    const item = demonQueue.shift();
-    const toastEl = document.getElementById('demon-toast');
-    const avatarEl = document.getElementById('demon-toast-avatar');
-    const nameEl = document.getElementById('demon-toast-name');
-    const valEl = document.getElementById('demon-toast-val');
+    while (activeToasts.length < MAX_VISIBLE_TOASTS && demonQueue.length > 0) {
+        const item = demonQueue.shift();
 
-    nameEl.textContent = item.name;
-    valEl.textContent = `${item.demon.toLocaleString('vi-VN')} demon`;
+        const el = document.createElement('div');
+        el.className = 'demon-toast-item';
 
-    if (item.avatar) {
-        avatarEl.src = item.avatar;
-        avatarEl.style.display = 'block';
-    } else {
-        avatarEl.style.display = 'none';
-    }
+        if (item.avatar) {
+            const img = document.createElement('img');
+            img.className = 'demon-toast-avatar';
+            img.src = item.avatar;
+            img.alt = '';
+            el.appendChild(img);
+        }
 
-    toastEl.classList.add('visible');
+        const icon = document.createElement('span');
+        icon.className = 'demon-toast-icon';
+        icon.textContent = '😈';
 
-    clearTimeout(demonHideTimer);
-    demonHideTimer = setTimeout(() => {
-        toastEl.classList.remove('visible');
+        const nameEl = document.createElement('span');
+        nameEl.className = 'demon-toast-name';
+        nameEl.textContent = item.name;
+
+        const sep = document.createElement('span');
+        sep.className = 'demon-toast-sep';
+        sep.textContent = 'hiện có';
+
+        const valEl = document.createElement('span');
+        valEl.className = 'demon-toast-val';
+        valEl.textContent = `${item.demon.toLocaleString('vi-VN')} demon`;
+
+        el.append(icon, nameEl, sep, valEl);
+        stackEl.appendChild(el);
+
+        const entry = { channelId: item.channelId, el, nameEl, valEl };
+        activeToasts.push(entry);
+
+        requestAnimationFrame(() => el.classList.add('visible'));
+
         setTimeout(() => {
-            demonShowing = false;
-            processDemonQueue();
-        }, DEMON_TOAST_GAP_MS);
-    }, DEMON_TOAST_MIN_MS);
+            el.classList.remove('visible');
+            setTimeout(() => {
+                el.remove();
+                const idx = activeToasts.indexOf(entry);
+                if (idx !== -1) activeToasts.splice(idx, 1);
+                drainDemonQueue();
+            }, DEMON_TOAST_LEAVE_MS);
+        }, DEMON_TOAST_MIN_MS);
+    }
 }
 
 // ===== Định dạng thời gian MM:SS =====
@@ -92,15 +133,66 @@ function renderRateBadge(el, rate) {
     `;
 }
 
-// ===== Render trạng thái Predict & Phát thưởng =====
+// ===== Render trạng thái Predict, Top 5 Leaderboard & Phát thưởng =====
 function renderState(state) {
     latestState = state;
     if (state && state.serverTime) {
         serverOffsetMs = state.serverTime - Date.now();
     }
 
+    renderTop5Leaderboard();
     renderGiveaway();
     renderPredictionCard();
+}
+
+function renderTop5Leaderboard() {
+    if (onlyMode === 'predict') return;
+    const panel = document.getElementById('top5-leaderboard');
+    const listEl = document.getElementById('top5-list');
+    if (!panel || !listEl) return;
+
+    const enabled = latestState?.settings?.show_leaderboard !== false;
+    const rows = Array.isArray(latestState?.top5) ? latestState.top5.slice(0, 5) : [];
+
+    if (!enabled || rows.length === 0) {
+        panel.classList.remove('visible');
+        setTimeout(() => {
+            const stillHidden = latestState?.settings?.show_leaderboard === false
+                || !Array.isArray(latestState?.top5)
+                || latestState.top5.length === 0;
+            if (stillHidden) panel.classList.remove('mounted');
+        }, 360);
+        return;
+    }
+
+    listEl.innerHTML = '';
+    const medals = ['🥇', '🥈', '🥉'];
+    rows.forEach((row, idx) => {
+        const div = document.createElement('div');
+        div.className = `top5-row${idx === 0 ? ' rank-1' : ''}`;
+
+        const rank = document.createElement('span');
+        rank.className = 'top5-rank';
+        rank.textContent = medals[idx] || String(idx + 1);
+
+        const name = document.createElement('span');
+        name.className = 'top5-name';
+        name.textContent = row.name || 'Viewer';
+
+        const val = document.createElement('span');
+        val.className = 'top5-val';
+        val.textContent = Number(row.demon || 0).toLocaleString('vi-VN');
+
+        div.append(rank, name, val);
+        listEl.appendChild(div);
+    });
+
+    if (!panel.classList.contains('mounted')) {
+        panel.classList.add('mounted');
+        requestAnimationFrame(() => panel.classList.add('visible'));
+    } else {
+        panel.classList.add('visible');
+    }
 }
 
 function renderGiveaway() {

@@ -8,14 +8,8 @@
 </head>
 <body>
     <div id="predict-stage">
-        <!-- Hàng đợi thông báo !demon phía trên bảng Predict (tối thiểu 5 giây/người) -->
-        <div id="demon-toast" aria-live="polite">
-            <img id="demon-toast-avatar" src="" alt="" style="display: none;">
-            <span class="demon-toast-icon">😈</span>
-            <span id="demon-toast-name"></span>
-            <span class="demon-toast-sep">hiện có</span>
-            <span id="demon-toast-val">0 demon</span>
-        </div>
+        <!-- Ngăn xếp tối đa 3 thông báo !demon chồng nhau phía trên bảng Predict (tối thiểu 5s/người, nhiều hơn sẽ vào hàng đợi) -->
+        <div id="demon-toast-stack" aria-live="polite"></div>
 
         <!-- Thông báo Phát thưởng 2 phút -->
         <div id="giveaway-banner">

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top 5 Demon Leaderboard</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        #top5-leaderboard {
+            position: relative;
+            top: auto;
+            right: auto;
+            margin: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="top5-leaderboard" aria-label="Top 5 Demon">
+        <div class="top5-header">
+            <img class="top5-icon" src="assets/demon.webp" alt="Demon">
+            <span>TOP 5 DEMON</span>
+        </div>
+        <div class="top5-list" id="top5-list"></div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let latestState = null;
+
+        function renderTop5(state) {
+            latestState = state;
+            const panel = document.getElementById('top5-leaderboard');
+            const listEl = document.getElementById('top5-list');
+            if (!panel || !listEl) return;
+
+            const enabled = state?.settings?.show_leaderboard !== false;
+            const rows = Array.isArray(state?.top5) ? state.top5.slice(0, 5) : [];
+
+            if (!enabled || rows.length === 0) {
+                panel.classList.remove('visible');
+                setTimeout(() => {
+                    const stillHidden = latestState?.settings?.show_leaderboard === false
+                        || !Array.isArray(latestState?.top5)
+                        || latestState.top5.length === 0;
+                    if (stillHidden) panel.classList.remove('mounted');
+                }, 360);
+                return;
+            }
+
+            listEl.innerHTML = '';
+            const medals = ['🥇', '🥈', '🥉'];
+            rows.forEach((row, idx) => {
+                const div = document.createElement('div');
+                div.className = `top5-row${idx === 0 ? ' rank-1' : ''}`;
+
+                const rank = document.createElement('span');
+                rank.className = 'top5-rank';
+                rank.textContent = medals[idx] || String(idx + 1);
+
+                const name = document.createElement('span');
+                name.className = 'top5-name';
+                name.textContent = row.name || 'Viewer';
+
+                const val = document.createElement('span');
+                val.className = 'top5-val';
+                val.textContent = Number(row.demon || 0).toLocaleString('vi-VN');
+
+                div.append(rank, name, val);
+                listEl.appendChild(div);
+            });
+
+            if (!panel.classList.contains('mounted')) {
+                panel.classList.add('mounted');
+                requestAnimationFrame(() => panel.classList.add('visible'));
+            } else {
+                panel.classList.add('visible');
+            }
+        }
+
+        socket.on('connect', () => socket.emit('request_predict_init'));
+        socket.on('update_predict', (state) => renderTop5(state));
+    </script>
+</body>
+</html>

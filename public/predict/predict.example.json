@@ -1,5 +1,10 @@
 {
   "locked_show_seconds": 10,
   "locked_interval_seconds": 30,
-  "result_display_seconds": 60
+  "result_display_seconds": 60,
+  "starting_demon": 20,
+  "first_chat_bonus": 20,
+  "chat_reward_amount": 5,
+  "chat_cooldown_minutes": 10,
+  "show_leaderboard": true
 }

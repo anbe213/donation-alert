@@ -160,6 +160,7 @@ function renderStatus(status) {
             { name: '⏱️ Subathon Countdown', url: status.widgets.countdown },
             { name: '✨ Decor Màn Hình', url: status.widgets.decor },
             { name: '🎲 Predict & Demon', url: status.widgets.predict },
+            { name: '🏆 Top 5 Demon Leaderboard', url: status.widgets.leaderboard },
             { name: '😄 Emoji Chat Trigger', url: status.widgets.emoji }
         ];
         list.innerHTML = '';
@@ -1415,12 +1416,19 @@ function renderPredictStateUI(data) {
 
     if (data.settings) {
         const s = data.settings;
-        const showEl = document.getElementById('pred-locked-show');
-        const intEl = document.getElementById('pred-locked-interval');
-        const resEl = document.getElementById('pred-result-display');
-        if (showEl && document.activeElement !== showEl) showEl.value = s.locked_show_seconds ?? 10;
-        if (intEl && document.activeElement !== intEl) intEl.value = s.locked_interval_seconds ?? 30;
-        if (resEl && document.activeElement !== resEl) resEl.value = s.result_display_seconds ?? 60;
+        const bindVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && document.activeElement !== el) el.value = val;
+        };
+        bindVal('pred-locked-show', s.locked_show_seconds ?? 10);
+        bindVal('pred-locked-interval', s.locked_interval_seconds ?? 30);
+        bindVal('pred-result-display', s.result_display_seconds ?? 60);
+        bindVal('pred-starting-demon', s.starting_demon ?? 20);
+        bindVal('pred-first-chat-bonus', s.first_chat_bonus ?? 20);
+        bindVal('pred-chat-reward-amount', s.chat_reward_amount ?? 5);
+        bindVal('pred-chat-cooldown-min', s.chat_cooldown_minutes ?? 10);
+        const lbToggle = document.getElementById('pred-show-leaderboard');
+        if (lbToggle) lbToggle.checked = s.show_leaderboard !== false;
     }
 
     if (Array.isArray(data.leaderboard)) {
@@ -1569,6 +1577,11 @@ document.getElementById('btn-open-predict')?.addEventListener('click', () => {
     window.open(url, '_blank');
 });
 
+document.getElementById('btn-open-leaderboard')?.addEventListener('click', () => {
+    const url = currentStatus?.widgets?.leaderboard || '/predict/leaderboard.html';
+    window.open(url, '_blank');
+});
+
 document.getElementById('btn-pred-create')?.addEventListener('click', async () => {
     try {
         const res = await apiJson('/api/admin/predict/create', {
@@ -1675,14 +1688,19 @@ document.getElementById('btn-pred-save-settings')?.addEventListener('click', asy
         const payload = {
             locked_show_seconds: Math.max(0, parseInt(document.getElementById('pred-locked-show').value, 10) || 0),
             locked_interval_seconds: Math.max(0, parseInt(document.getElementById('pred-locked-interval').value, 10) || 0),
-            result_display_seconds: Math.max(0, parseInt(document.getElementById('pred-result-display').value, 10) || 0)
+            result_display_seconds: Math.max(0, parseInt(document.getElementById('pred-result-display').value, 10) || 0),
+            starting_demon: Math.max(0, parseInt(document.getElementById('pred-starting-demon').value, 10) || 0),
+            first_chat_bonus: Math.max(0, parseInt(document.getElementById('pred-first-chat-bonus').value, 10) || 0),
+            chat_reward_amount: Math.max(0, parseInt(document.getElementById('pred-chat-reward-amount').value, 10) || 0),
+            chat_cooldown_minutes: Math.max(1, parseInt(document.getElementById('pred-chat-cooldown-min').value, 10) || 1),
+            show_leaderboard: Boolean(document.getElementById('pred-show-leaderboard')?.checked)
         };
         const res = await apiJson('/api/admin/predict/settings', {
             method: 'PUT',
             body: JSON.stringify(payload)
         });
         if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
-        showToast('Đã lưu cài đặt hiển thị bảng Predict!');
+        showToast('Đã lưu cài đặt Predict & tỉ lệ nhận Demon!');
     } catch (err) {
         showToast(err.message, 'error');
     }

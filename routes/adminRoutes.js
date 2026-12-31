@@ -685,7 +685,7 @@ function createAdminRouter(io, lifecycle = {}) {
                 channelId: req.body?.channelId,
                 delta: req.body?.delta,
                 setAmount: req.body?.setAmount
-            });
+            }, io);
             const snapshot = await predictService.getAdminSnapshot();
             res.json({ ok: true, viewer, data: snapshot });
         } catch (err) {
