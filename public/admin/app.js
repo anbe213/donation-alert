@@ -1345,6 +1345,7 @@ socket.on('update_top_chatter', (top1) => {
 // ===== Predict & Demon Points Control Panel =====
 let latestPredictState = null;
 let predictServerOffsetMs = 0;
+let predictSettingsDirty = false;
 
 function formatPredictMMSS(ms) {
     const sec = Math.max(0, Math.ceil(ms / 1000));
@@ -1414,7 +1415,7 @@ function renderPredictStateUI(data) {
 
     renderPredictGiveawayUI();
 
-    if (data.settings) {
+    if (data.settings && !predictSettingsDirty) {
         const s = data.settings;
         const bindVal = (id, val) => {
             const el = document.getElementById(id);
@@ -1428,7 +1429,9 @@ function renderPredictStateUI(data) {
         bindVal('pred-chat-reward-amount', s.chat_reward_amount ?? 5);
         bindVal('pred-chat-cooldown-min', s.chat_cooldown_minutes ?? 10);
         const lbToggle = document.getElementById('pred-show-leaderboard');
-        if (lbToggle) lbToggle.checked = s.show_leaderboard !== false;
+        if (lbToggle && document.activeElement !== lbToggle) {
+            lbToggle.checked = s.show_leaderboard !== false;
+        }
     }
 
     if (Array.isArray(data.leaderboard)) {
@@ -1683,6 +1686,37 @@ document.getElementById('btn-pred-reset-session')?.addEventListener('click', asy
     }
 });
 
+[
+    'pred-locked-show',
+    'pred-locked-interval',
+    'pred-result-display',
+    'pred-starting-demon',
+    'pred-first-chat-bonus',
+    'pred-chat-reward-amount',
+    'pred-chat-cooldown-min'
+].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', () => {
+        predictSettingsDirty = true;
+    });
+});
+
+document.getElementById('pred-show-leaderboard')?.addEventListener('change', async (e) => {
+    const enabled = Boolean(e.target.checked);
+    try {
+        const res = await apiJson('/api/admin/predict/settings', {
+            method: 'PUT',
+            body: JSON.stringify({ show_leaderboard: enabled })
+        });
+        if (res.data) {
+            if (latestPredictState) latestPredictState.settings = res.data.settings;
+        }
+        showToast(enabled ? 'Đã bật Top 5 Leaderboard đan xen trên OBS!' : 'Đã tắt Top 5 Leaderboard trên OBS.');
+    } catch (err) {
+        e.target.checked = !enabled;
+        showToast(err.message, 'error');
+    }
+});
+
 document.getElementById('btn-pred-save-settings')?.addEventListener('click', async () => {
     try {
         const payload = {
@@ -1699,6 +1733,7 @@ document.getElementById('btn-pred-save-settings')?.addEventListener('click', asy
             method: 'PUT',
             body: JSON.stringify(payload)
         });
+        predictSettingsDirty = false;
         if (res.data) renderPredictStateUI({ ...res.data, leaderboard: latestPredictState?.leaderboard });
         showToast('Đã lưu cài đặt Predict & tỉ lệ nhận Demon!');
     } catch (err) {
