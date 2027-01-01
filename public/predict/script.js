@@ -268,20 +268,35 @@ function getDesiredBottomPanel() {
 
 function setPanelMountedVisible(el, show) {
     if (!el) return;
+    if (el._unmountTimer) {
+        clearTimeout(el._unmountTimer);
+        el._unmountTimer = null;
+    }
+
     if (show) {
         if (!el.classList.contains('mounted')) {
+            el.classList.remove('visible');
             el.classList.add('mounted');
-            requestAnimationFrame(() => el.classList.add('visible'));
+            // Ép trình duyệt commit frame đầu ở opacity: 0 trước khi chạy transition mở dần (tránh bật đột ngột trên OBS/CEF)
+            void el.offsetWidth;
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (el.classList.contains('mounted')) {
+                        el.classList.add('visible');
+                    }
+                });
+            });
         } else {
             el.classList.add('visible');
         }
     } else {
         el.classList.remove('visible');
-        setTimeout(() => {
+        el._unmountTimer = setTimeout(() => {
+            el._unmountTimer = null;
             if (!el.classList.contains('visible')) {
                 el.classList.remove('mounted');
             }
-        }, 400);
+        }, 420);
     }
 }
 

@@ -22,6 +22,28 @@ const GIVEAWAY_DURATION_MS = 2 * 60 * 1000; // 2 phút
 const SEED_POOL_PER_SIDE = 50; // Quỹ khởi đầu của hệ thống: 50 demon mỗi bên A & B
 const PREDICT_FEE_RATE = 0.10; // Phí 10% trên toàn bộ tổng quỹ (nhận về 90% tổng quỹ)
 
+// Danh sách bot chat phổ biến (không cộng điểm, không lên bảng xếp hạng)
+const IGNORED_BOT_NAMES = [
+    'nightbot',
+    'streamelements',
+    'streamlabs',
+    'moobot',
+    'fossabot',
+    'wizebot',
+    'soundalerts',
+    'botrix',
+    'cloudbot',
+    'restreambot',
+    'kofistreambot',
+    'streamstickers'
+];
+const IGNORED_BOT_SET = new Set(IGNORED_BOT_NAMES);
+
+function isBotViewer(name) {
+    const clean = String(name || '').trim().replace(/^@+/, '').toLowerCase();
+    return Boolean(clean && IGNORED_BOT_SET.has(clean));
+}
+
 // Theo dõi phiên stream hiện tại (trong bộ nhớ, reset khi bấm Reset phiên hoặc restart)
 const firstChatClaimed = new Set();
 const lastChatRewardAt = new Map();
@@ -56,13 +78,16 @@ function normalizeSettings(raw = {}) {
 
 async function refreshTop5() {
     try {
-        const rows = await db.getTopViewers(5);
-        cachedTop5 = rows.map((r) => ({
-            channel_id: r.channel_id,
-            name: r.name,
-            avatar: r.avatar || '',
-            demon: Number(r.demon) || 0
-        }));
+        const rows = await db.getTopViewers(20);
+        cachedTop5 = rows
+            .filter((r) => !isBotViewer(r.name))
+            .slice(0, 5)
+            .map((r) => ({
+                channel_id: r.channel_id,
+                name: r.name,
+                avatar: r.avatar || '',
+                demon: Number(r.demon) || 0
+            }));
     } catch (e) {
         console.warn('[Predict] Lỗi tải Top 5 Demon:', e.message);
     }
@@ -247,6 +272,10 @@ function emitState(io) {
 
 async function restoreActivePrediction() {
     try {
+        const removedBots = await db.deleteViewersByNormalizedNames(IGNORED_BOT_NAMES);
+        if (removedBots > 0) {
+            console.log(`🤖 [Predict] Đã tự động xóa ${removedBots} tài khoản bot khỏi bảng điểm Demon.`);
+        }
         await refreshTop5();
         const row = await db.getActivePredictionRow();
         if (!row) return;
@@ -477,6 +506,7 @@ async function handleChatMessage({ channelId, name, avatar = '', text = '' }, io
     const safeName = String(name || safeChannelId).trim();
     const cleanText = String(text || '').trim();
     if (!safeChannelId || !safeName) return null;
+    if (isBotViewer(safeName)) return null;
 
     return runWithChannelLock(safeChannelId, async () => {
         const cfg = getSettings();
@@ -622,7 +652,8 @@ async function adjustViewerDemon({ channelId, delta, setAmount }, io = null) {
 }
 
 async function getAdminSnapshot() {
-    const leaderboard = await db.getTopViewers(100);
+    const rows = await db.getTopViewers(100);
+    const leaderboard = rows.filter((r) => !isBotViewer(r.name));
     cachedTop5 = leaderboard.slice(0, 5).map((r) => ({
         channel_id: r.channel_id,
         name: r.name,

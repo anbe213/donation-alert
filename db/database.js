@@ -260,6 +260,24 @@ const getTopViewers = (limit = 20) => {
     });
 };
 
+const deleteViewersByNormalizedNames = (normalizedNames = []) => {
+    if (!Array.isArray(normalizedNames) || normalizedNames.length === 0) {
+        return Promise.resolve(0);
+    }
+    const placeholders = normalizedNames.map(() => '?').join(', ');
+    return new Promise((resolve, reject) => {
+        db.run(
+            `DELETE FROM viewer_points
+             WHERE LOWER(LTRIM(TRIM(name), '@')) IN (${placeholders})`,
+            normalizedNames,
+            function(err) {
+                if (err) return reject(err);
+                resolve(this.changes || 0);
+            }
+        );
+    });
+};
+
 const createPredictionRow = ({ title, optionA, optionB }) => {
     return new Promise((resolve, reject) => {
         db.run(
@@ -371,6 +389,7 @@ module.exports = {
     setViewerDemon,
     deductViewerDemonAtomic,
     getTopViewers,
+    deleteViewersByNormalizedNames,
     createPredictionRow,
     updatePredictionStatus,
     getActivePredictionRow,
