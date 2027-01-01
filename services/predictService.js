@@ -203,8 +203,8 @@ function computePoolStats(bets = currentBets) {
     const netTotalPool = totalPool * (1 - PREDICT_FEE_RATE);
     const pctA = totalPool > 0 ? Math.round((poolA / totalPool) * 100) : 50;
     const pctB = totalPool > 0 ? 100 - pctA : 50;
-    const rateA = poolA > 0 ? Number((netTotalPool / poolA).toFixed(2)) : 0;
-    const rateB = poolB > 0 ? Number((netTotalPool / poolB).toFixed(2)) : 0;
+    const rateA = poolA > 0 ? Math.max(1, Number((netTotalPool / poolA).toFixed(2))) : 0;
+    const rateB = poolB > 0 ? Math.max(1, Number((netTotalPool / poolB).toFixed(2))) : 0;
 
     return {
         poolA,
@@ -382,7 +382,9 @@ async function resolvePrediction(winnerSide, io) {
 
     for (const bet of bets) {
         if (bet.side !== side) continue;
-        const payout = winPool > 0 ? Math.floor((bet.amount / winPool) * netTotalPool) : 0;
+        const payout = winPool > 0
+            ? Math.max(bet.amount, Math.floor((bet.amount / winPool) * netTotalPool))
+            : bet.amount;
         if (payout > 0) {
             await db.addViewerDemon(bet.channel_id, payout);
         }
