@@ -330,6 +330,14 @@ function renderPredictionCard() {
     const pred = latestState?.prediction;
     if (!pred) return;
 
+    const card = document.getElementById('predict-card');
+    if (card) {
+        const rawOp = Number(latestState?.settings?.open_opacity);
+        const openOp = Number.isFinite(rawOp) ? Math.min(1, Math.max(0.1, rawOp)) : 1;
+        // Chỉ áp dụng opacity custom khi đang mở kèo; lúc khóa đan xen Leaderboard hoặc hiện kết quả giữ nguyên 100%
+        card.style.setProperty('--card-visible-opacity', pred.status === 'open' ? String(openOp) : '1');
+    }
+
     document.getElementById('predict-title').textContent = pred.title;
     document.getElementById('label-a').textContent = pred.optionA;
     document.getElementById('label-b').textContent = pred.optionB;

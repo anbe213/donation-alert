@@ -1428,6 +1428,11 @@ function renderPredictStateUI(data) {
         bindVal('pred-first-chat-bonus', s.first_chat_bonus ?? 20);
         bindVal('pred-chat-reward-amount', s.chat_reward_amount ?? 5);
         bindVal('pred-chat-cooldown-min', s.chat_cooldown_minutes ?? 10);
+        const opVal = s.open_opacity !== undefined && s.open_opacity !== null ? Number(s.open_opacity) : 1;
+        const opEl = document.getElementById('pred-open-opacity');
+        const opLabel = document.getElementById('pred-open-opacity-val');
+        if (opEl && document.activeElement !== opEl) opEl.value = opVal;
+        if (opLabel) opLabel.textContent = `${Math.round(opVal * 100)}%`;
         const lbToggle = document.getElementById('pred-show-leaderboard');
         if (lbToggle && document.activeElement !== lbToggle) {
             lbToggle.checked = s.show_leaderboard !== false;
@@ -1707,6 +1712,12 @@ document.getElementById('btn-pred-reset-session')?.addEventListener('click', asy
     });
 });
 
+document.getElementById('pred-open-opacity')?.addEventListener('input', (e) => {
+    predictSettingsDirty = true;
+    const lbl = document.getElementById('pred-open-opacity-val');
+    if (lbl) lbl.textContent = `${Math.round(Number(e.target.value) * 100)}%`;
+});
+
 document.getElementById('pred-show-leaderboard')?.addEventListener('change', async (e) => {
     const enabled = Boolean(e.target.checked);
     try {
@@ -1734,6 +1745,7 @@ document.getElementById('btn-pred-save-settings')?.addEventListener('click', asy
             first_chat_bonus: Math.max(0, parseInt(document.getElementById('pred-first-chat-bonus').value, 10) || 0),
             chat_reward_amount: Math.max(0, parseInt(document.getElementById('pred-chat-reward-amount').value, 10) || 0),
             chat_cooldown_minutes: Math.max(1, parseInt(document.getElementById('pred-chat-cooldown-min').value, 10) || 1),
+            open_opacity: Number(document.getElementById('pred-open-opacity')?.value ?? 1),
             show_leaderboard: Boolean(document.getElementById('pred-show-leaderboard')?.checked)
         };
         const res = await apiJson('/api/admin/predict/settings', {

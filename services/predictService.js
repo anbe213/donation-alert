@@ -11,7 +11,8 @@ const DEFAULT_SETTINGS = {
     first_chat_bonus: 20,
     chat_reward_amount: 5,
     chat_cooldown_minutes: 10,
-    show_leaderboard: true
+    show_leaderboard: true,
+    open_opacity: 1
 };
 
 const STARTING_DEMON = 20;
@@ -64,6 +65,12 @@ function parseBoundedInt(val, fallback, min, max) {
 }
 
 function normalizeSettings(raw = {}) {
+    const rawOp = raw.open_opacity !== undefined && raw.open_opacity !== null
+        ? Number(raw.open_opacity)
+        : DEFAULT_SETTINGS.open_opacity;
+    const openOpacity = Number.isFinite(rawOp)
+        ? Math.min(1, Math.max(0.1, Number(rawOp.toFixed(2))))
+        : DEFAULT_SETTINGS.open_opacity;
     return {
         locked_show_seconds: parseBoundedInt(raw.locked_show_seconds, DEFAULT_SETTINGS.locked_show_seconds, 0, 3600),
         locked_interval_seconds: parseBoundedInt(raw.locked_interval_seconds, DEFAULT_SETTINGS.locked_interval_seconds, 0, 3600),
@@ -72,7 +79,8 @@ function normalizeSettings(raw = {}) {
         first_chat_bonus: parseBoundedInt(raw.first_chat_bonus, DEFAULT_SETTINGS.first_chat_bonus, 0, 1000000),
         chat_reward_amount: parseBoundedInt(raw.chat_reward_amount, DEFAULT_SETTINGS.chat_reward_amount, 0, 1000000),
         chat_cooldown_minutes: parseBoundedInt(raw.chat_cooldown_minutes, DEFAULT_SETTINGS.chat_cooldown_minutes, 1, 1440),
-        show_leaderboard: raw.show_leaderboard !== false
+        show_leaderboard: raw.show_leaderboard !== false,
+        open_opacity: openOpacity
     };
 }
 

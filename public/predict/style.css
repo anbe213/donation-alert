@@ -350,7 +350,7 @@ body {
 }
 
 #predict-card.visible {
-    opacity: 1;
+    opacity: var(--card-visible-opacity, 1);
     transform: translateY(0) scale(1);
 }
 
