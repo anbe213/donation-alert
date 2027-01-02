@@ -303,7 +303,7 @@ const updatePredictionStatus = (id, status, winner = null) => {
     return new Promise((resolve, reject) => {
         const isTerminal = status === 'resolved' || status === 'cancelled';
         const sql = isTerminal
-            ? `UPDATE predictions SET status = ?, winner = ?, resolved_at = CURRENT_TIMESTAMP WHERE id = ?`
+            ? `UPDATE predictions SET status = ?, winner = ?, resolved_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('open', 'locked')`
             : `UPDATE predictions SET status = ?, winner = ? WHERE id = ?`;
         db.run(sql, [status, winner, id], function(err) {
             if (err) return reject(err);

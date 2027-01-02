@@ -372,6 +372,17 @@ async function resolvePrediction(winnerSide, io) {
 
     clearLockTimer();
     const predId = currentPrediction.id;
+    // Chốt trạng thái NGAY lập tức trước mọi lệnh await để chặn triệt để double-click trả thưởng 2 lần
+    currentPrediction.status = 'resolved';
+    currentPrediction.winner = side;
+    currentPrediction.locksAt = null;
+    currentPrediction.resolvedAt = Date.now();
+
+    const transitioned = await db.updatePredictionStatus(predId, 'resolved', side);
+    if (!transitioned) {
+        throw new Error('Kèo này đã được chốt hoặc hủy trước đó.');
+    }
+
     const bets = await db.getPredictionBets(predId);
     const stats = computePoolStats(bets);
     const winPool = side === 'A' ? stats.poolA : stats.poolB;
@@ -400,13 +411,8 @@ async function resolvePrediction(winnerSide, io) {
     }
     console.log(`🏆 [Predict] Kèo #${predId} kết thúc — Bên ${side} thắng! Tổng quỹ: ${totalPool} demon (chia sau 10% phí: ${Math.floor(netTotalPool)} demon).`);
 
-    currentPrediction.status = 'resolved';
-    currentPrediction.winner = side;
-    currentPrediction.locksAt = null;
-    currentPrediction.resolvedAt = Date.now();
     currentPrediction.topWinner = topWinner;
     currentBets = bets;
-    await db.updatePredictionStatus(predId, 'resolved', side);
     await refreshTop5();
 
     scheduleResultAutoHide(io);
@@ -421,18 +427,23 @@ async function cancelPrediction(io) {
 
     clearLockTimer();
     const predId = currentPrediction.id;
-    const bets = await db.getPredictionBets(predId);
-    for (const bet of bets) {
-        await db.addViewerDemon(bet.channel_id, bet.amount);
-    }
-
     currentPrediction.status = 'cancelled';
     currentPrediction.winner = null;
     currentPrediction.locksAt = null;
     currentPrediction.resolvedAt = Date.now();
     currentPrediction.topWinner = null;
+
+    const transitioned = await db.updatePredictionStatus(predId, 'cancelled', null);
+    if (!transitioned) {
+        throw new Error('Kèo này đã được chốt hoặc hủy trước đó.');
+    }
+
+    const bets = await db.getPredictionBets(predId);
+    for (const bet of bets) {
+        await db.addViewerDemon(bet.channel_id, bet.amount);
+    }
+
     currentBets = bets;
-    await db.updatePredictionStatus(predId, 'cancelled', null);
     await refreshTop5();
 
     console.log(`↩️ [Predict] Đã hủy kèo #${predId} và hoàn trả điểm cho ${bets.length} người xem.`);

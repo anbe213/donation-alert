@@ -1613,34 +1613,41 @@ document.getElementById('btn-pred-lock')?.addEventListener('click', async () => 
     }
 });
 
-document.getElementById('btn-pred-win-a')?.addEventListener('click', async () => {
+async function handlePredictTerminalAction(btnIds, fn, successMsg) {
+    const btns = btnIds.map((id) => document.getElementById(id)).filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; });
     try {
-        const res = await apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'A' }) });
+        const res = await fn();
         if (res.data) renderPredictStateUI(res.data);
-        showToast('Đã chốt kết quả: Bên A thắng & trả thưởng!');
+        showToast(successMsg);
     } catch (err) {
         showToast(err.message, 'error');
+        if (latestPredictState) renderPredictStateUI(latestPredictState);
     }
+}
+
+document.getElementById('btn-pred-win-a')?.addEventListener('click', () => {
+    handlePredictTerminalAction(
+        ['btn-pred-win-a', 'btn-pred-win-b', 'btn-pred-cancel', 'btn-pred-lock'],
+        () => apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'A' }) }),
+        'Đã chốt kết quả: Bên A thắng & trả thưởng!'
+    );
 });
 
-document.getElementById('btn-pred-win-b')?.addEventListener('click', async () => {
-    try {
-        const res = await apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'B' }) });
-        if (res.data) renderPredictStateUI(res.data);
-        showToast('Đã chốt kết quả: Bên B thắng & trả thưởng!');
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
+document.getElementById('btn-pred-win-b')?.addEventListener('click', () => {
+    handlePredictTerminalAction(
+        ['btn-pred-win-a', 'btn-pred-win-b', 'btn-pred-cancel', 'btn-pred-lock'],
+        () => apiJson('/api/admin/predict/resolve', { method: 'POST', body: JSON.stringify({ winner: 'B' }) }),
+        'Đã chốt kết quả: Bên B thắng & trả thưởng!'
+    );
 });
 
-document.getElementById('btn-pred-cancel')?.addEventListener('click', async () => {
-    try {
-        const res = await apiJson('/api/admin/predict/cancel', { method: 'POST' });
-        if (res.data) renderPredictStateUI(res.data);
-        showToast('Đã hủy kèo và hoàn điểm cho tất cả viewer!');
-    } catch (err) {
-        showToast(err.message, 'error');
-    }
+document.getElementById('btn-pred-cancel')?.addEventListener('click', () => {
+    handlePredictTerminalAction(
+        ['btn-pred-win-a', 'btn-pred-win-b', 'btn-pred-cancel', 'btn-pred-lock'],
+        () => apiJson('/api/admin/predict/cancel', { method: 'POST' }),
+        'Đã hủy kèo và hoàn điểm cho tất cả viewer!'
+    );
 });
 
 document.getElementById('btn-pred-hide')?.addEventListener('click', async () => {
